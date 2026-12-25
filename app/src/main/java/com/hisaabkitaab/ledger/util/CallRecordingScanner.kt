@@ -68,7 +68,7 @@ object CallRecordingScanner {
                 )
             )
         }
-        return matched
+        matched
     }
 
     /**
