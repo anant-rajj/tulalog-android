@@ -23,7 +23,7 @@ jobs:
       - name: Scan working tree for PII, phone numbers, IPs, and personal paths
         run: |
           set -e
-          if grep -rnP --exclude-dir=.git --exclude=".gitleaks.toml" --exclude="security-scan.yml" \
+          if grep -rnP --exclude-dir=.git --exclude=".gitleaks.toml" --exclude="security-scan.yml" --exclude="results.sarif" \
             '(\+91[ -]?[0-9]{10}|[A-Za-z0-9._%+-]+@(?!example\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}|AIza|ghp_|gho_|sk-|/Users/|/home/)' .; then
             echo "ERROR: Potential PII/secret found!"
             exit 1
