@@ -1,0 +1,852 @@
+package com.tulalog.ledger.ui
+
+import android.content.Intent
+import android.media.MediaPlayer
+import android.net.Uri
+import android.provider.ContactsContract
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.tulalog.ledger.data.CallRecordingEntity
+import com.tulalog.ledger.data.TransactionEntity
+import com.tulalog.ledger.ui.theme.*
+import com.tulalog.ledger.util.CalcState
+import com.tulalog.ledger.util.Formatters
+import com.tulalog.ledger.util.IntentHelpers
+import com.tulalog.ledger.util.SafeCalculator
+import kotlin.math.roundToLong
+
+@Composable
+fun TulaLogNavHost(vm: TulaLogViewModel) {
+    val navController = rememberNavController()
+    NavHost(navController = navController, startDestination = "home") {
+        composable("home") {
+            HomeScreen(
+                vm = vm,
+                onOpenCustomer = { id -> navController.navigate("ledger/$id") },
+                onAddCustomer = { name, phone ->
+                    val encName = Uri.encode(name)
+                    val encPhone = Uri.encode(phone)
+                    navController.navigate("customer_form?name=$encName&phone=$encPhone")
+                }
+            )
+        }
+        composable("customer_form?name={name}&phone={phone}") { entry ->
+            val name = entry.arguments?.getString("name").orEmpty()
+            val phone = entry.arguments?.getString("phone").orEmpty()
+            AddCustomerScreen(
+                initialName = name,
+                initialPhone = phone,
+                vm = vm,
+                onBack = { navController.popBackStack() },
+                onSaved = { newId ->
+                    navController.popBackStack()
+                    navController.navigate("ledger/$newId")
+                }
+            )
+        }
+        composable("ledger/{customerId}") { entry ->
+            val id = entry.arguments?.getString("customerId").orEmpty()
+            LedgerScreen(
+                customerId = id,
+                vm = vm,
+                onBack = { navController.popBackStack() },
+                onNewTx = { type -> navController.navigate("entry/$id/$type") },
+                onOpenRecordings = { navController.navigate("recordings/$id") }
+            )
+        }
+        composable("entry/{customerId}/{type}") { entry ->
+            val id = entry.arguments?.getString("customerId").orEmpty()
+            val type = entry.arguments?.getString("type") ?: "GAVE"
+            TransactionEntryScreen(
+                customerId = id,
+                type = type,
+                vm = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("recordings/{customerId}") { entry ->
+            val id = entry.arguments?.getString("customerId").orEmpty()
+            CallRecordingsScreen(
+                customerId = id,
+                vm = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(
+    vm: TulaLogViewModel,
+    onOpenCustomer: (String) -> Unit,
+    onAddCustomer: (String, String) -> Unit
+) {
+    val state by vm.homeState.collectAsState()
+    var query by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+
+    // Zero-permission Android Contact Picker (ACTION_PICK)
+    val contactPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        ctx.contentResolver.query(
+            uri,
+            arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            ),
+            null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val n = cursor.getString(0).orEmpty()
+                val p = cursor.getString(1).orEmpty().filter { it.isDigit() }.takeLast(10)
+                onAddCustomer(n, p)
+            }
+        }
+    }
+
+    val filtered = state.customers.filter {
+        query.isBlank() || it.customer.name.contains(query, ignoreCase = true) ||
+            it.customer.phone.contains(query)
+    }
+
+    Scaffold(
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { onAddCustomer("", "") },
+                containerColor = TulaPrimary,
+                contentColor = Color.White,
+                icon = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
+                text = { Text("ADD CUSTOMER", fontWeight = FontWeight.Bold) }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(TulaBg)
+                .padding(padding)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(TulaPrimary)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(state.businessName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(state.location, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                    }
+                    Surface(
+                        color = Color.White.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            "TulaLog",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("You will give", color = TulaMuted, fontSize = 12.sp)
+                            Text(
+                                Formatters.formatInr(state.totalYouWillGivePaise),
+                                color = TulaGotGreen,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Box(Modifier.width(1.dp).height(34.dp).background(TulaBorder))
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("You will get", color = TulaMuted, fontSize = 12.sp)
+                            Text(
+                                Formatters.formatInr(state.totalYouWillGetPaise),
+                                color = TulaGaveRed,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search Customer") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+                        contactPicker.launch(intent)
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White)
+                ) {
+                    Icon(Icons.Default.Contacts, contentDescription = "Pick from Contacts", tint = TulaPrimary)
+                }
+            }
+
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(filtered, key = { it.customer.id }) { row ->
+                    val balColor = when {
+                        row.balancePaise > 0 -> TulaGaveRed
+                        row.balancePaise < 0 -> TulaGotGreen
+                        else -> TulaMuted
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .clickable { onOpenCustomer(row.customer.id) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(TulaPrimaryLight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                row.customer.name.firstOrNull()?.uppercase() ?: "?",
+                                color = TulaPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(row.customer.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(Formatters.displayPhone(row.customer.phone), color = TulaMuted, fontSize = 12.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(Formatters.formatInr(row.balancePaise), color = balColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            if (row.balancePaise > 0) {
+                                Text("REMIND ›", color = TulaPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFEEF2F6))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AddCustomerScreen(
+    initialName: String,
+    initialPhone: String,
+    vm: TulaLogViewModel,
+    onBack: () -> Unit,
+    onSaved: (String) -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var phone by remember { mutableStateOf(initialPhone) }
+    var address by remember { mutableStateOf("") }
+    var extraInfo by remember { mutableStateOf("") }
+    var showExtra by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+
+    Column(Modifier.fillMaxSize().background(TulaBg)) {
+        Row(
+            Modifier.fillMaxWidth().background(TulaPrimary).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            Text("Add Customer", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(
+            Modifier.weight(1f).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Customer Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = phone,
+                onValueChange = { phone = it.filter { ch -> ch.isDigit() }.take(10) },
+                label = { Text("Mobile Number (+91)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(onClick = { showExtra = !showExtra }) {
+                Text(
+                    if (showExtra) "HIDE ADDRESS & EXTRA INFO" else "+ ADD ADDRESS & EXTRA INFO (OPTIONAL)",
+                    color = TulaPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (showExtra) {
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text("Address") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = extraInfo,
+                    onValueChange = { extraInfo = it },
+                    label = { Text("Extra Information / Notes") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        Button(
+            onClick = {
+                if (name.isBlank() || phone.length < 10) {
+                    Toast.makeText(ctx, "Enter name & 10-digit phone number", Toast.LENGTH_SHORT).show()
+                } else {
+                    vm.saveCustomer(null, name, phone, address, extraInfo, onSaved)
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = TulaPrimary),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp).height(50.dp)
+        ) {
+            Text("ADD CUSTOMER", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun LedgerScreen(
+    customerId: String,
+    vm: TulaLogViewModel,
+    onBack: () -> Unit,
+    onNewTx: (String) -> Unit,
+    onOpenRecordings: () -> Unit
+) {
+    val customer by vm.observeCustomer(customerId).collectAsState(initial = null)
+    val txs by vm.observeTransactions(customerId).collectAsState(initial = emptyList())
+    val recs by vm.observeRecordings(customerId).collectAsState(initial = emptyList())
+    val ctx = LocalContext.current
+
+    val c = customer ?: return
+    var running = 0L
+    val withRunning = txs.map { tx ->
+        running += if (tx.type == "GAVE") tx.amountPaise else -tx.amountPaise
+        tx to running
+    }
+    val netBalance = running
+
+    Column(Modifier.fillMaxSize().background(TulaBg)) {
+        // Header with phone number directly beneath customer name
+        Row(
+            Modifier.fillMaxWidth().background(TulaPrimary).padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(c.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Formatters.displayPhone(c.phone), color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+            }
+            IconButton(onClick = { IntentHelpers.openDialer(ctx, c.phone) }) {
+                Icon(Icons.Default.Call, contentDescription = "Call Customer", tint = Color.White)
+            }
+        }
+
+        // Balance Card
+        Box(Modifier.fillMaxWidth().background(TulaPrimary).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        when {
+                            netBalance > 0 -> "You will get"
+                            netBalance < 0 -> "You will give"
+                            else -> "Settled up"
+                        },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    Text(
+                        Formatters.formatInr(netBalance),
+                        color = if (netBalance > 0) TulaGaveRed else if (netBalance < 0) TulaGotGreen else TulaMuted,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp
+                    )
+                }
+            }
+        }
+
+        // 4-item Action Strip: Report | Reminder | SMS | Recordings
+        Row(
+            Modifier.fillMaxWidth().background(Color.White).padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            ActionStripItem(Icons.Default.PictureAsPdf, "Report") {
+                Toast.makeText(ctx, "Statement: ${txs.size} entries • Net ${Formatters.formatInr(netBalance)}", Toast.LENGTH_SHORT).show()
+            }
+            ActionStripItem(Icons.Default.Chat, "Reminder") {
+                val msg = "Hi ${c.name}, your pending balance is ${Formatters.formatInr(netBalance)}. Thank you!"
+                IntentHelpers.openWhatsAppReminder(ctx, c.phone, msg)
+            }
+            ActionStripItem(Icons.Default.Sms, "SMS") {
+                val msg = "Hi ${c.name}, balance update: ${Formatters.formatInr(netBalance)}. Thank you!"
+                IntentHelpers.openSmsComposer(ctx, c.phone, msg)
+            }
+            ActionStripItem(Icons.Default.Mic, if (recs.isEmpty()) "Recordings" else "Rec (${recs.size})") {
+                onOpenRecordings()
+            }
+        }
+        HorizontalDivider(color = TulaBorder)
+
+        LazyColumn(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            items(withRunning.reversed(), key = { it.first.id }) { (tx, balAfter) ->
+                TransactionRowCard(tx, balAfter)
+            }
+        }
+
+        // Bottom Sticky Buttons
+        Row(
+            Modifier.fillMaxWidth().background(Color.White).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = { onNewTx("GAVE") },
+                colors = ButtonDefaults.buttonColors(containerColor = TulaGaveRed),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Text("YOU GAVE ₹", fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = { onNewTx("GOT") },
+                colors = ButtonDefaults.buttonColors(containerColor = TulaGotGreen),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Text("YOU GOT ₹", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionStripItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = TulaPrimary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TulaText)
+    }
+}
+
+@Composable
+private fun TransactionRowCard(tx: TransactionEntity, balAfter: Long) {
+    Card(
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(Formatters.formatDateTime(tx.timestampMillis), color = TulaMuted, fontSize = 11.sp)
+                Text(
+                    "Bal. ${Formatters.formatInr(balAfter)}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF92400E)
+                )
+                if (tx.note.isNotBlank()) {
+                    Text(tx.note, fontSize = 13.sp, color = TulaText)
+                }
+            }
+            Text(
+                Formatters.formatInr(tx.amountPaise),
+                color = if (tx.type == "GAVE") TulaGaveRed else TulaGotGreen,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun TransactionEntryScreen(
+    customerId: String,
+    type: String,
+    vm: TulaLogViewModel,
+    onBack: () -> Unit
+) {
+    var calcState by remember { mutableStateOf(CalcState()) }
+    var note by remember { mutableStateOf("") }
+    val attachments = remember { mutableStateListOf<String>() }
+    val ctx = LocalContext.current
+    val accent = if (type == "GAVE") TulaGaveRed else TulaGotGreen
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && attachments.size < 4) attachments.add("photo::BillPhoto::${uri}")
+    }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && attachments.size < 4) attachments.add("pdf::Bill.pdf::${uri}")
+    }
+
+    val eval = calcState.evaluate()
+
+    Column(Modifier.fillMaxSize().background(TulaBg)) {
+        Row(
+            Modifier.fillMaxWidth().background(accent).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            Text(
+                if (type == "GAVE") "You gave ₹${Formatters.formatInr((eval.value * 100).roundToLong())}"
+                else "You got ₹${Formatters.formatInr((eval.value * 100).roundToLong())}",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        }
+        Column(
+            Modifier.weight(1f).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Text(
+                        "₹ ${calcState.displayExpression}",
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accent
+                    )
+                    Text(
+                        when {
+                            !eval.ok -> eval.error ?: "Error"
+                            eval.hasOperator -> "= ₹${eval.value}"
+                            else -> "Safe calculator ready"
+                        },
+                        fontSize = 12.5.sp,
+                        color = if (!eval.ok) TulaGaveRed else TulaMuted
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                placeholder = { Text("Enter details (item, reason, bill no.)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text("Add Photo") }
+                OutlinedButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) {
+                    Text("Add PDF")
+                }
+            }
+            if (attachments.isNotEmpty()) {
+                Text("${attachments.size}/4 bills attached", fontSize = 12.sp, color = TulaPrimary)
+            }
+        }
+        Column(Modifier.fillMaxWidth().background(Color(0xFFE2E8F0)).padding(8.dp)) {
+            Button(
+                onClick = {
+                    if (eval.ok && eval.value > 0.0) {
+                        val paise = (eval.value * 100.0).roundToLong()
+                        vm.saveTransaction(customerId, type, paise, note, System.currentTimeMillis(), attachments.joinToString("|"))
+                        Toast.makeText(ctx, "Transaction saved", Toast.LENGTH_SHORT).show()
+                        onBack()
+                    }
+                },
+                enabled = eval.ok && eval.value > 0.0,
+                colors = ButtonDefaults.buttonColors(containerColor = TulaPrimary),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).height(46.dp)
+            ) {
+                Text("SAVE", fontWeight = FontWeight.Bold)
+            }
+            val rows = listOf(
+                listOf("C", "M+", "M-", "BACK"),
+                listOf("7", "8", "9", "÷"),
+                listOf("4", "5", "6", "×"),
+                listOf("1", "2", "3", "-"),
+                listOf("0", ".", "=", "+")
+            )
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { key ->
+                        val isOp = SafeCalculator.isOp(key) || key == "="
+                        Button(
+                            onClick = { calcState = SafeCalculator.onKey(calcState, key) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isOp) TulaPrimary else Color.White,
+                                contentColor = if (isOp) Color.White else TulaText
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.weight(1f).padding(vertical = 3.dp).height(46.dp)
+                        ) {
+                            Text(if (key == "BACK") "⌫" else key, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CallRecordingsScreen(
+    customerId: String,
+    vm: TulaLogViewModel,
+    onBack: () -> Unit
+) {
+    val customer by vm.observeCustomer(customerId).collectAsState(initial = null)
+    val recordings by vm.observeRecordings(customerId).collectAsState(initial = emptyList())
+    val safFolder by vm.safFolderUri.collectAsState()
+    val ctx = LocalContext.current
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var playingId by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            activePlayer?.release()
+            activePlayer = null
+        }
+    }
+
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            vm.saveSafFolderAndScan(uri) { count ->
+                Toast.makeText(ctx, "Indexed $count matching recording(s)", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val singleAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val c = customer
+        if (uri != null && c != null) {
+            val fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "CallRecording.m4a"
+            vm.attachManualRecording(c, uri, fileName)
+        }
+    }
+
+    val c = customer ?: return
+
+    Column(Modifier.fillMaxSize().background(TulaBg)) {
+        Row(
+            Modifier.fillMaxWidth().background(TulaPrimary).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Call Recordings", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("${c.name} • ${Formatters.displayPhone(c.phone)}", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+            }
+            IconButton(onClick = { IntentHelpers.openDialer(ctx, c.phone) }) {
+                Icon(Icons.Default.Call, contentDescription = "Dial", tint = Color.White)
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(12.dp)
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Samsung One UI Recordings/Call/ Folder", fontWeight = FontWeight.Bold, color = TulaPrimary, fontSize = 13.sp)
+                Text(
+                    "Grant one-time access to Internal storage/Recordings/Call/. TulaLog automatically matches audio filenames by phone number or name and lets you attach context notes.",
+                    fontSize = 12.sp,
+                    color = TulaMuted
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (safFolder == null) folderPicker.launch(null)
+                            else vm.rescanSafFolder { count ->
+                                Toast.makeText(ctx, "Found $count new recording(s)", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = TulaPrimary),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (safFolder == null) "Link Call Folder" else "Rescan Folder", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { singleAudioPicker.launch(arrayOf("audio/*")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Attach Audio", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(recordings, key = { it.id }) { rec ->
+                RecordingCard(
+                    rec = rec,
+                    isPlaying = playingId == rec.id,
+                    onPlayToggle = {
+                        if (playingId == rec.id) {
+                            activePlayer?.stop()
+                            activePlayer?.release()
+                            activePlayer = null
+                            playingId = null
+                        } else {
+                            activePlayer?.release()
+                            runCatching {
+                                val mp = MediaPlayer().apply {
+                                    setDataSource(ctx, Uri.parse(rec.contentUri))
+                                    prepare()
+                                    setOnCompletionListener {
+                                        playingId = null
+                                        release()
+                                        activePlayer = null
+                                    }
+                                    start()
+                                }
+                                activePlayer = mp
+                                playingId = rec.id
+                            }.onFailure {
+                                Toast.makeText(ctx, "Could not play inline — opening externally", Toast.LENGTH_SHORT).show()
+                                IntentHelpers.openAudioExternally(ctx, rec.contentUri)
+                            }
+                        }
+                    },
+                    onOpenExternal = { IntentHelpers.openAudioExternally(ctx, rec.contentUri) },
+                    onNoteChange = { vm.updateRecordingNote(rec, it) },
+                    onDelete = { vm.deleteRecording(rec) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordingCard(
+    rec: CallRecordingEntity,
+    isPlaying: Boolean,
+    onPlayToggle: () -> Unit,
+    onOpenExternal: () -> Unit,
+    onNoteChange: (String) -> Unit,
+    onDelete: () -> Unit
+) {
+    var note by remember(rec.id) { mutableStateOf(rec.contextNote) }
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(rec.fileName, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${Formatters.formatDateTime(rec.recordedAtMillis)} • ${Formatters.formatDuration(rec.durationSec)}", color = TulaMuted, fontSize = 11.sp)
+                }
+                IconButton(onClick = onPlayToggle) {
+                    Icon(
+                        if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Stop" else "Play",
+                        tint = TulaPrimary
+                    )
+                }
+                IconButton(onClick = onOpenExternal) {
+                    Icon(Icons.Default.OpenInNew, contentDescription = "Open externally", tint = TulaPrimary)
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = TulaGaveRed)
+                }
+            }
+            OutlinedTextField(
+                value = note,
+                onValueChange = {
+                    note = it
+                    onNoteChange(it)
+                },
+                placeholder = { Text("Add context note (what this call was about)…", fontSize = 12.sp) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
