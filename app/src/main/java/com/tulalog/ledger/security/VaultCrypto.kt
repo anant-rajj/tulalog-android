@@ -24,7 +24,7 @@ object VaultCrypto {
     private const val IV_BYTES = 12
     private const val KEY_BITS = 256
     private const val TAG_BITS = 128
-    private const val PBKDF2_ITERATIONS = 120_000
+    private const val PBKDF2_ITERATIONS = 600_000
     private val rng = SecureRandom()
 
     fun encrypt(plaintext: ByteArray, passphrase: CharArray): ByteArray {
@@ -33,8 +33,10 @@ object VaultCrypto {
         val iv = ByteArray(IV_BYTES).also { rng.nextBytes(it) }
         val key = deriveKey(passphrase, salt)
 
+        val aad = ByteBuffer.allocate(1 + SALT_BYTES).put(FORMAT_VERSION).put(salt).array()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+        cipher.updateAAD(aad)
         val ciphertext = cipher.doFinal(plaintext)
 
         return ByteBuffer.allocate(1 + SALT_BYTES + IV_BYTES + ciphertext.size)
@@ -57,9 +59,11 @@ object VaultCrypto {
         val iv = ByteArray(IV_BYTES).also { buf.get(it) }
         val ciphertext = ByteArray(buf.remaining()).also { buf.get(it) }
 
+        val aad = ByteBuffer.allocate(1 + SALT_BYTES).put(version).put(salt).array()
         val key = deriveKey(passphrase, salt)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+        cipher.updateAAD(aad)
         return cipher.doFinal(ciphertext)
     }
 
