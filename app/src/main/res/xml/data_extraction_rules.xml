@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <!-- Exclude all local ledger data from unencrypted Google Drive Auto Backup and device transfer.
-         Users recover exclusively via their encrypted Documents/TulaLogVault/ backup + passphrase. -->
+         Users recover exclusively via their encrypted Documents/HisaabKitaabVault/ backup + passphrase. -->
     <cloud-backup>
         <exclude domain="database" path="." />
         <exclude domain="sharedpref" path="." />

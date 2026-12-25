@@ -10,7 +10,7 @@ import java.security.MessageDigest
  * Computes and verifies SHA-256 content hashes for user-linked call recordings.
  *
  * Security note: A matching SHA-256 hash verifies the audio file has not been modified
- * since it was linked inside TulaLog. It does not prove call origin or replace any
+ * since it was linked inside Hisaab Kitaab. It does not prove call origin or replace any
  * legal certificate (e.g., BSA 2023 Section 63(4)).
  */
 object RecordingIntegrity {

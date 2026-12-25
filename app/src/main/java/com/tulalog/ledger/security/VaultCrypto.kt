@@ -9,7 +9,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Passphrase-derived AES-256-GCM encryption for TulaLog vault backups.
+ * Passphrase-derived AES-256-GCM encryption for Hisaab Kitaab vault backups.
  *
  * Uses a user-controlled passphrase (PBKDF2WithHmacSHA256) instead of Android Keystore alone,
  * because Android wipes Keystore keys on app uninstall — which would make surviving vault backups

@@ -10,17 +10,17 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Manages the single user-owned persistent vault folder (e.g. Documents/TulaLogVault/)
+ * Manages the single user-owned persistent vault folder (e.g. Documents/HisaabKitaabVault/)
  * via Android Storage Access Framework (SAF).
  *
  * Design:
  * - Active Room SQLite DB stays app-private for WAL safety and performance.
  * - All durable backups, encrypted media copies, and manifest metadata live inside ONE folder.
  * - Folder survives normal app uninstall; on reinstall, the user re-grants access to the same
- *   folder through ACTION_OPEN_DOCUMENT_TREE and TulaLog validates manifest.json to reconnect.
+ *   folder through ACTION_OPEN_DOCUMENT_TREE and Hisaab Kitaab validates manifest.json to reconnect.
  */
 object VaultManager {
-    const val RECOMMENDED_FOLDER_NAME = "TulaLogVault"
+    const val RECOMMENDED_FOLDER_NAME = "HisaabKitaabVault"
     const val MANIFEST_FILE = "manifest.json"
     const val DB_DIR = "db"
     const val MEDIA_DIR = "media"

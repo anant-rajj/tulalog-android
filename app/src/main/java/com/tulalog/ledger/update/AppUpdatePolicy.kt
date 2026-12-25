@@ -1,7 +1,7 @@
 package com.tulalog.ledger.update
 
 /**
- * Zero-server in-app update architecture contract for TulaLog.
+ * Zero-server in-app update architecture contract for Hisaab Kitaab.
  *
  * - Play Store flavor (primary): Uses Google Play In-App Updates API (AppUpdateManager)
  *   with Flexible updates for normal releases and Immediate only for critical fixes.

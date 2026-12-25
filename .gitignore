@@ -23,6 +23,7 @@ local.properties
 *.sqlite
 *.sqlite3
 *.enc
+HisaabKitaabVault/
 TulaLogVault/
 
 # Media, recordings, and unredacted screenshots

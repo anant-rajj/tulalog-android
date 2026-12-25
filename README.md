@@ -26,7 +26,7 @@ A clean-room, offline-first customer credit ledger inspired by the core **Custom
 ## Samsung One UI Call Recording Setup
 1. Open the **Samsung Phone** app → **⋮ → Settings → Record calls**.
 2. Turn on **Auto record calls** (saved automatically to `Internal storage/Recordings/Call/`).
-3. In **TulaLog**, open any customer → **Recordings** → **Link Call Folder** → select `Recordings/Call/` once.
+3. In **Hisaab Kitaab**, open any customer → **Recordings** → **Link Call Folder** → select `Recordings/Call/` once.
 4. Tap **Rescan Folder** anytime after calls to automatically link new recordings and add context notes.
 
 *(Note: Android restricts third-party apps from capturing cellular call audio directly via `VOICE_CALL`, and Google Play prohibits `AccessibilityService` call recording. Using the built-in dialer recorder + SAF keeps the app clean and policy-safe with zero dangerous permissions.)*
