@@ -1,0 +1,31 @@
+name: Security & Privacy Scan
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  secret-and-pii-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks on full git history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+      - name: Scan working tree for PII, phone numbers, IPs, and personal paths
+        run: |
+          set -e
+          if grep -rnP --exclude-dir=.git --exclude=".gitleaks.toml" --exclude="security-scan.yml" \
+            '(\+91[ -]?[0-9]{10}|[A-Za-z0-9._%+-]+@(?!example\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}|AIza|ghp_|gho_|sk-|/Users/|/home/)' .; then
+            echo "ERROR: Potential PII/secret found!"
+            exit 1
+          fi
+          echo "PASS: Zero PII/secret patterns matched."
