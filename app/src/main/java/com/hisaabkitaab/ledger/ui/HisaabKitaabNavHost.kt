@@ -584,26 +584,115 @@ fun LedgerScreen(
         // Balance Card
         Box(Modifier.fillMaxWidth().background(TulaPrimary).padding(horizontal = 12.dp, vertical = 8.dp)) {
             Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        when {
-                            netBalance > 0 -> "You will get"
-                            netBalance < 0 -> "You will give"
-                            else -> "Settled up"
-                        },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        Formatters.formatInr(netBalance),
-                        color = if (netBalance > 0) TulaGaveRed else if (netBalance < 0) TulaGotGreen else TulaMuted,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
-                    )
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            when {
+                                netBalance > 0 -> "You will get"
+                                netBalance < 0 -> "You will give"
+                                else -> "Settled up"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            Formatters.formatInr(netBalance),
+                            color = if (netBalance > 0) TulaGaveRed else if (netBalance < 0) TulaGotGreen else TulaMuted,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp
+                        )
+                    }
+                    HorizontalDivider(color = TulaBorder)
+                    val dateFmt = remember { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.ENGLISH) }
+                    val isoFmt = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
+                    val displayColDate = remember(c.reminderDateIso) {
+                        val iso = c.reminderDateIso
+                        if (iso.isNullOrBlank()) null
+                        else runCatching { isoFmt.parse(iso)?.let { dateFmt.format(it) } }.getOrNull() ?: iso
+                    }
+                    fun saveColDate(cal: java.util.Calendar) {
+                        val iso = isoFmt.format(cal.time)
+                        val label = dateFmt.format(cal.time)
+                        vm.setCollectionDate(c, iso)
+                        ReminderNotifier.showReminder(
+                            ctx,
+                            c.id.hashCode(),
+                            "Collection date set: ${c.name}",
+                            "Reminder scheduled for $label (${Formatters.formatInr(netBalance)})"
+                        )
+                        Toast.makeText(ctx, "Collection date set: $label", Toast.LENGTH_SHORT).show()
+                    }
+                    fun openCalendarPicker() {
+                        val cal = java.util.Calendar.getInstance()
+                        c.reminderDateIso?.let { iso ->
+                            runCatching { isoFmt.parse(iso)?.let { cal.time = it } }
+                        }
+                        android.app.DatePickerDialog(
+                            ctx,
+                            { _, y, m, d ->
+                                val picked = java.util.Calendar.getInstance().apply { set(y, m, d) }
+                                saveColDate(picked)
+                            },
+                            cal.get(java.util.Calendar.YEAR),
+                            cal.get(java.util.Calendar.MONTH),
+                            cal.get(java.util.Calendar.DAY_OF_MONTH)
+                        ).show()
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().clickable { openCalendarPicker() },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Collection Date", tint = TulaPrimary, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (displayColDate != null) "Collection date: $displayColDate" else "Set collection date",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (displayColDate != null) TulaPrimary else TulaMuted
+                            )
+                        }
+                        if (displayColDate != null) {
+                            Text(
+                                "Clear",
+                                fontSize = 11.sp,
+                                color = TulaGaveRed,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable {
+                                    vm.setCollectionDate(c, null)
+                                    Toast.makeText(ctx, "Collection date cleared", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AssistChip(
+                            onClick = {
+                                val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 7) }
+                                saveColDate(cal)
+                            },
+                            label = { Text("Next week", fontSize = 11.sp) }
+                        )
+                        AssistChip(
+                            onClick = {
+                                val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, 1) }
+                                saveColDate(cal)
+                            },
+                            label = { Text("Next month", fontSize = 11.sp) }
+                        )
+                        AssistChip(
+                            onClick = { openCalendarPicker() },
+                            label = { Text("Calendar", fontSize = 11.sp) }
+                        )
+                    }
                 }
             }
         }

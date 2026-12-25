@@ -211,6 +211,12 @@ class HisaabKitaabViewModel(
         }
     }
 
+    fun setCollectionDate(customer: CustomerEntity, dateIso: String?) {
+        viewModelScope.launch {
+            db.customerDao().upsert(customer.copy(reminderDateIso = dateIso))
+        }
+    }
+
     fun deleteRecording(recording: CallRecordingEntity) {
         viewModelScope.launch { db.callRecordingDao().delete(recording) }
     }
