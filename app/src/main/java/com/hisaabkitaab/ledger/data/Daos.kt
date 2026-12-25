@@ -34,6 +34,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE customerId = :customerId ORDER BY timestampMillis ASC, id ASC")
     fun observeForCustomer(customerId: String): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE customerId = :customerId ORDER BY timestampMillis ASC, id ASC")
+    suspend fun getForCustomerOnce(customerId: String): List<TransactionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(tx: TransactionEntity)
 
@@ -45,6 +48,9 @@ interface TransactionDao {
 interface CallRecordingDao {
     @Query("SELECT * FROM call_recordings WHERE customerId = :customerId ORDER BY recordedAtMillis DESC")
     fun observeForCustomer(customerId: String): Flow<List<CallRecordingEntity>>
+
+    @Query("SELECT * FROM call_recordings WHERE customerId = :customerId ORDER BY recordedAtMillis DESC")
+    suspend fun getForCustomerOnce(customerId: String): List<CallRecordingEntity>
 
     @Query("SELECT contentUri FROM call_recordings")
     suspend fun getAllIndexedUris(): List<String>
