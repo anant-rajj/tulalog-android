@@ -24,7 +24,6 @@ local.properties
 *.sqlite3
 *.enc
 HisaabKitaabVault/
-TulaLogVault/
 
 # Media, recordings, and unredacted screenshots
 *.m4a
