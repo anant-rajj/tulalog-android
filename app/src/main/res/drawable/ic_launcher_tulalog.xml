@@ -3,23 +3,43 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Deep slate-teal rounded background (#0F4C5C) -->
     <path
         android:fillColor="#0F4C5C"
-        android:pathData="M24,8 L84,8 A16,16 0 0 1 100,24 L100,84 A16,16 0 0 1 84,100 L24,100 A16,16 0 0 1 8,84 L8,24 A16,16 0 0 1 24,8 Z" />
+        android:pathData="M24,6 L84,6 A18,18 0 0 1 102,24 L102,84 A18,18 0 0 1 84,102 L24,102 A18,18 0 0 1 6,84 L6,24 A18,18 0 0 1 24,6 Z" />
+    <!-- Open ledger book (left & right pages) -->
     <path
-        android:strokeColor="#80FFFFFF"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:pathData="M54,24 L54,84" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,34 Q38,28 52,35 L52,78 Q38,71 22,76 Z" />
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="8"
+        android:fillColor="#E6F1F3"
+        android:pathData="M86,34 Q70,28 56,35 L56,78 Q70,71 86,76 Z" />
+    <!-- Ledger entry lines -->
+    <path
+        android:strokeColor="#0F4C5C"
+        android:strokeWidth="2.8"
         android:strokeLineCap="round"
-        android:pathData="M24,48 L48,48 M60,64 L84,64" />
+        android:pathData="M28,46 L46,44 M28,54 L46,52 M28,62 L42,60" />
+    <path
+        android:strokeColor="#0F4C5C"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M62,44 L80,46 M62,52 L80,54 M66,60 L80,62" />
+    <!-- Subtle warm-gold balance scale / spine motif -->
+    <path
+        android:strokeColor="#F4C95D"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,23 L54,84" />
+    <path
+        android:strokeColor="#F4C95D"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M34,26 L74,26" />
     <path
         android:fillColor="#4ADE80"
-        android:pathData="M54,48 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+        android:pathData="M34,26 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
     <path
         android:fillColor="#F87171"
-        android:pathData="M54,64 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+        android:pathData="M74,26 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
 </vector>

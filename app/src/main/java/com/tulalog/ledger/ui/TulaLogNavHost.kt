@@ -174,7 +174,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            "TulaLog",
+                            "Hisaab Kitaab",
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -735,7 +735,7 @@ fun CallRecordingsScreen(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Samsung One UI Recordings/Call/ Folder", fontWeight = FontWeight.Bold, color = TulaPrimary, fontSize = 13.sp)
                 Text(
-                    "Grant one-time access to Internal storage/Recordings/Call/. TulaLog automatically matches audio filenames by phone number or name and lets you attach context notes.",
+                    "Grant one-time access to Internal storage/Recordings/Call/. Hisaab Kitaab automatically matches audio filenames by phone number or name and lets you attach context notes.",
                     fontSize = 12.sp,
                     color = TulaMuted
                 )
