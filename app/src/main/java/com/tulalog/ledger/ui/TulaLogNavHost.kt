@@ -35,7 +35,9 @@ import androidx.navigation.compose.rememberNavController
 import com.tulalog.ledger.data.CallRecordingEntity
 import com.tulalog.ledger.data.TransactionEntity
 import com.tulalog.ledger.ui.theme.*
+import com.tulalog.ledger.update.AppUpdatePolicy
 import com.tulalog.ledger.util.CalcState
+import kotlinx.coroutines.launch
 import com.tulalog.ledger.util.Formatters
 import com.tulalog.ledger.util.IntentHelpers
 import com.tulalog.ledger.util.SafeCalculator
@@ -169,16 +171,56 @@ fun HomeScreen(
                         Text(state.businessName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(state.location, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                     }
+                    val scope = rememberCoroutineScope()
+                    var updateStatus by remember { mutableStateOf<AppUpdatePolicy.UpdateStatus?>(null) }
+                    LaunchedEffect(Unit) {
+                        val res = AppUpdatePolicy.checkGitHubRelease(ctx)
+                        if (res.updateAvailable) updateStatus = res
+                    }
                     Surface(
                         color = Color.White.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(999.dp)
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.clickable {
+                            scope.launch {
+                                val res = AppUpdatePolicy.checkGitHubRelease(ctx)
+                                if (res.updateAvailable) {
+                                    updateStatus = res
+                                } else {
+                                    Toast.makeText(ctx, "Up to date (v${res.currentVersion})", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
                     ) {
                         Text(
-                            "Hisaab Kitaab",
+                            if (updateStatus != null) "Update ${updateStatus?.latestVersion}" else "Hisaab Kitaab",
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                    updateStatus?.let { upd ->
+                        AlertDialog(
+                            onDismissRequest = { updateStatus = null },
+                            title = { Text("Update Available (${upd.latestVersion})") },
+                            text = {
+                                Text(
+                                    "You are on v${upd.currentVersion}. Tap Update Now to download the latest Hisaab Kitaab APK from GitHub Releases. All local data stays safe."
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    updateStatus = null
+                                    AppUpdatePolicy.openDownload(ctx, upd.downloadUrl)
+                                }) {
+                                    Text("Update Now", color = TulaPrimary, fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { updateStatus = null }) {
+                                    Text("Later")
+                                }
+                            }
                         )
                     }
                 }

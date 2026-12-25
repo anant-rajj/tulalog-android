@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Minimum-scope manifest: zero dangerous permissions required for core ledger.
+    <!-- Minimum-scope manifest:
+         - INTERNET is used ONLY for checking public GitHub Releases for app updates
+           (zero customer/ledger data is ever uploaded or sent anywhere).
          - Calling uses ACTION_DIAL (no CALL_PHONE needed)
          - SMS uses ACTION_SENDTO smsto: (no SEND_SMS needed)
          - Contact picking uses ACTION_PICK (no READ_CONTACTS needed)
          - Photos use Android Photo Picker (no READ_MEDIA_IMAGES needed)
          - Call recordings & vault use Storage Access Framework (ACTION_OPEN_DOCUMENT_TREE)
          - No READ_CALL_LOG, no AccessibilityService recording, no user-data server -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
         <package android:name="com.whatsapp" />
