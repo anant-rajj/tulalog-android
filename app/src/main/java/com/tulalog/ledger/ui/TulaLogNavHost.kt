@@ -310,6 +310,28 @@ fun AddCustomerScreen(
     var showExtra by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
 
+    // Zero-permission Android Contact Picker (ACTION_PICK) inside Add Customer
+    val pickContactLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        ctx.contentResolver.query(
+            uri,
+            arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            ),
+            null, null, null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                val n = c.getString(0) ?: ""
+                val p = (c.getString(1) ?: "").filter { it.isDigit() }.takeLast(10)
+                if (n.isNotBlank()) name = n
+                if (p.isNotBlank()) phone = p
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(TulaBg)) {
         Row(
             Modifier.fillMaxWidth().background(TulaPrimary).padding(10.dp),
@@ -324,6 +346,22 @@ fun AddCustomerScreen(
             Modifier.weight(1f).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            OutlinedButton(
+                onClick = {
+                    val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+                    if (intent.resolveActivity(ctx.packageManager) != null) {
+                        pickContactLauncher.launch(intent)
+                    } else {
+                        Toast.makeText(ctx, "No Contacts app available", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Icon(Icons.Default.Contacts, contentDescription = "Pick from Contacts", tint = TulaPrimary)
+                Spacer(Modifier.width(8.dp))
+                Text("PICK FROM CONTACTS", color = TulaPrimary, fontWeight = FontWeight.Bold)
+            }
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
