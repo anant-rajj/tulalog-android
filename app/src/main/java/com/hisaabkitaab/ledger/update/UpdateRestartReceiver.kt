@@ -1,4 +1,4 @@
-package com.tulalog.ledger.update
+package com.hisaabkitaab.ledger.update
 
 import android.content.BroadcastReceiver
 import android.content.Context

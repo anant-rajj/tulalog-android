@@ -1,4 +1,4 @@
-package com.tulalog.ledger
+package com.hisaabkitaab.ledger
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,11 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.tulalog.ledger.ui.TulaLogNavHost
-import com.tulalog.ledger.ui.TulaLogViewModel
-import com.tulalog.ledger.ui.theme.TulaBg
-import com.tulalog.ledger.ui.theme.TulaLogTheme
-import com.tulalog.ledger.ui.theme.TulaPrimary
+import com.hisaabkitaab.ledger.ui.HisaabKitaabNavHost
+import com.hisaabkitaab.ledger.ui.HisaabKitaabViewModel
+import com.hisaabkitaab.ledger.ui.theme.TulaBg
+import com.hisaabkitaab.ledger.ui.theme.HisaabKitaabTheme
+import com.hisaabkitaab.ledger.ui.theme.TulaPrimary
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,9 +31,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.White.toArgb(), Color.White.toArgb())
         )
         super.onCreate(savedInstanceState)
-        val app = application as TulaLogApp
+        val app = application as HisaabKitaabApp
         setContent {
-            TulaLogTheme {
+            HisaabKitaabTheme {
                 // Keep header color behind status bar, and inset all UI clear of
                 // the top status bar, bottom navigation bar, and soft keyboard.
                 Box(
@@ -45,10 +45,10 @@ class MainActivity : ComponentActivity() {
                         .imePadding()
                 ) {
                     Box(modifier = Modifier.fillMaxSize().background(TulaBg)) {
-                        val vm: TulaLogViewModel = viewModel(
-                            factory = TulaLogViewModel.Factory(app, app.database)
+                        val vm: HisaabKitaabViewModel = viewModel(
+                            factory = HisaabKitaabViewModel.Factory(app, app.database)
                         )
-                        TulaLogNavHost(vm = vm)
+                        HisaabKitaabNavHost(vm = vm)
                     }
                 }
             }

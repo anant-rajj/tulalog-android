@@ -1,4 +1,4 @@
-package com.tulalog.ledger.ui
+package com.hisaabkitaab.ledger.ui
 
 import android.app.Application
 import android.content.Context
@@ -8,11 +8,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.tulalog.ledger.data.CallRecordingEntity
-import com.tulalog.ledger.data.CustomerEntity
-import com.tulalog.ledger.data.TransactionEntity
-import com.tulalog.ledger.data.TulaLogDatabase
-import com.tulalog.ledger.util.CallRecordingScanner
+import com.hisaabkitaab.ledger.data.CallRecordingEntity
+import com.hisaabkitaab.ledger.data.CustomerEntity
+import com.hisaabkitaab.ledger.data.TransactionEntity
+import com.hisaabkitaab.ledger.data.HisaabKitaabDatabase
+import com.hisaabkitaab.ledger.util.CallRecordingScanner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,12 +36,12 @@ data class HomeUiState(
     val customers: List<CustomerSummary> = emptyList()
 )
 
-class TulaLogViewModel(
+class HisaabKitaabViewModel(
     application: Application,
-    private val db: TulaLogDatabase
+    private val db: HisaabKitaabDatabase
 ) : AndroidViewModel(application) {
 
-    private val prefs = application.getSharedPreferences("tulalog_prefs", Context.MODE_PRIVATE)
+    private val prefs = application.getSharedPreferences("hisaabkitaab_prefs", Context.MODE_PRIVATE)
     private val _bizName = MutableStateFlow(prefs.getString("biz_name", "My Business") ?: "My Business")
     private val _bizLoc = MutableStateFlow(prefs.getString("biz_loc", "Moradabad, Uttar Pradesh") ?: "Moradabad, Uttar Pradesh")
     private val _safFolderUri = MutableStateFlow(prefs.getString("call_rec_tree_uri", null))
@@ -217,11 +217,11 @@ class TulaLogViewModel(
 
     class Factory(
         private val app: Application,
-        private val db: TulaLogDatabase
+        private val db: HisaabKitaabDatabase
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return TulaLogViewModel(app, db) as T
+            return HisaabKitaabViewModel(app, db) as T
         }
     }
 }

@@ -5,7 +5,7 @@
 - `android:allowBackup="false"`, `android:fullBackupContent="false"`, `android:usesCleartextTraffic="false"`, and `data_extraction_rules.xml` prevent silent unencrypted backups to Google Drive.
 
 ## Single-Folder Persistent Vault (`Documents/HisaabKitaabVault/`)
-- Active Room SQLite DB stays app-private (`/data/data/com.tulalog.ledger/databases/`) for WAL safety and crash resilience.
+- Active Room SQLite DB stays app-private (`/data/data/com.hisaabkitaab.ledger/databases/`) for WAL safety and crash resilience.
 - Durable backups live in a single user-owned shared folder (`Documents/HisaabKitaabVault/`) managed through Android Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE` + `takePersistableUriPermission`).
 - Backups are encrypted with **AES-256-GCM** using a **PBKDF2WithHmacSHA256** user passphrase (`VaultCrypto.kt`) — surviving uninstall/reinstall even though Android clears Keystore keys on uninstall.
 - `manifest.json` tracks vault UUID, schema version, update timestamp, and SHA-256 backup checksum (`VaultManager.kt`).

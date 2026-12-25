@@ -1,4 +1,4 @@
-package com.tulalog.ledger.util
+package com.hisaabkitaab.ledger.util
 
 import android.content.ContentUris
 import android.content.Context
@@ -7,8 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
-import com.tulalog.ledger.data.CallRecordingEntity
-import com.tulalog.ledger.data.CustomerEntity
+import com.hisaabkitaab.ledger.data.CallRecordingEntity
+import com.hisaabkitaab.ledger.data.CustomerEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat

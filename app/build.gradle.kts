@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.tulalog.ledger"
+    namespace = "com.hisaabkitaab.ledger"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.tulalog.ledger"
+        applicationId = "com.hisaabkitaab.ledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.7.0"
+        versionCode = 9
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -1,4 +1,4 @@
-package com.tulalog.ledger.util
+package com.hisaabkitaab.ledger.util
 
 import kotlin.math.roundToLong
 

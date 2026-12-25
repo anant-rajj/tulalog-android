@@ -1,2 +1,2 @@
 # Keep Room entities & DAOs
--keep class com.tulalog.ledger.data.** { *; }
+-keep class com.hisaabkitaab.ledger.data.** { *; }

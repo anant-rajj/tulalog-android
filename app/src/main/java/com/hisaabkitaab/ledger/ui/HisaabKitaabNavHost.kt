@@ -1,4 +1,4 @@
-package com.tulalog.ledger.ui
+package com.hisaabkitaab.ledger.ui
 
 import android.content.Intent
 import android.media.MediaPlayer
@@ -32,22 +32,22 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.tulalog.ledger.data.CallRecordingEntity
-import com.tulalog.ledger.data.TransactionEntity
-import com.tulalog.ledger.ui.theme.*
-import com.tulalog.ledger.update.AppUpdatePolicy
-import com.tulalog.ledger.update.InAppUpdater
-import com.tulalog.ledger.util.CalcState
+import com.hisaabkitaab.ledger.data.CallRecordingEntity
+import com.hisaabkitaab.ledger.data.TransactionEntity
+import com.hisaabkitaab.ledger.ui.theme.*
+import com.hisaabkitaab.ledger.update.AppUpdatePolicy
+import com.hisaabkitaab.ledger.update.InAppUpdater
+import com.hisaabkitaab.ledger.util.CalcState
 import kotlinx.coroutines.launch
-import com.tulalog.ledger.util.Formatters
-import com.tulalog.ledger.util.IntentHelpers
-import com.tulalog.ledger.util.LocalLocationHelper
-import com.tulalog.ledger.util.ReminderNotifier
-import com.tulalog.ledger.util.SafeCalculator
+import com.hisaabkitaab.ledger.util.Formatters
+import com.hisaabkitaab.ledger.util.IntentHelpers
+import com.hisaabkitaab.ledger.util.LocalLocationHelper
+import com.hisaabkitaab.ledger.util.ReminderNotifier
+import com.hisaabkitaab.ledger.util.SafeCalculator
 import kotlin.math.roundToLong
 
 @Composable
-fun TulaLogNavHost(vm: TulaLogViewModel) {
+fun HisaabKitaabNavHost(vm: HisaabKitaabViewModel) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
@@ -108,7 +108,7 @@ fun TulaLogNavHost(vm: TulaLogViewModel) {
 
 @Composable
 fun HomeScreen(
-    vm: TulaLogViewModel,
+    vm: HisaabKitaabViewModel,
     onOpenCustomer: (String) -> Unit,
     onAddCustomer: (String, String) -> Unit
 ) {
@@ -426,7 +426,7 @@ fun HomeScreen(
 fun AddCustomerScreen(
     initialName: String,
     initialPhone: String,
-    vm: TulaLogViewModel,
+    vm: HisaabKitaabViewModel,
     onBack: () -> Unit,
     onSaved: (String) -> Unit
 ) {
@@ -545,7 +545,7 @@ fun AddCustomerScreen(
 @Composable
 fun LedgerScreen(
     customerId: String,
-    vm: TulaLogViewModel,
+    vm: HisaabKitaabViewModel,
     onBack: () -> Unit,
     onNewTx: (String) -> Unit,
     onOpenRecordings: () -> Unit
@@ -714,7 +714,7 @@ private fun TransactionRowCard(tx: TransactionEntity, balAfter: Long) {
 fun TransactionEntryScreen(
     customerId: String,
     type: String,
-    vm: TulaLogViewModel,
+    vm: HisaabKitaabViewModel,
     onBack: () -> Unit
 ) {
     var calcState by remember { mutableStateOf(CalcState()) }
@@ -840,7 +840,7 @@ fun TransactionEntryScreen(
 @Composable
 fun CallRecordingsScreen(
     customerId: String,
-    vm: TulaLogViewModel,
+    vm: HisaabKitaabViewModel,
     onBack: () -> Unit
 ) {
     val customer by vm.observeCustomer(customerId).collectAsState(initial = null)

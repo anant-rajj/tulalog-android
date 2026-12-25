@@ -1,4 +1,4 @@
-package com.tulalog.ledger.data
+package com.hisaabkitaab.ledger.data
 
 import androidx.room.Dao
 import androidx.room.Delete

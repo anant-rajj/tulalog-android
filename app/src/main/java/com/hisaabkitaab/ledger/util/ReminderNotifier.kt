@@ -1,4 +1,4 @@
-package com.tulalog.ledger.util
+package com.hisaabkitaab.ledger.util
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -9,7 +9,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.tulalog.ledger.R
+import com.hisaabkitaab.ledger.R
 
 /**
  * Local-only notification helper for payment reminders and update alerts.
@@ -57,7 +57,7 @@ object ReminderNotifier {
         if (!hasNotificationPermission(context)) return
         ensureChannels(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
-            .setSmallIcon(R.drawable.ic_launcher_tulalog)
+            .setSmallIcon(R.drawable.ic_launcher_hisaabkitaab)
             .setContentTitle(title)
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -70,7 +70,7 @@ object ReminderNotifier {
         if (!hasNotificationPermission(context)) return
         ensureChannels(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(R.drawable.ic_launcher_tulalog)
+            .setSmallIcon(R.drawable.ic_launcher_hisaabkitaab)
             .setContentTitle("Hisaab Kitaab $latestVersion available")
             .setContentText("Open the app and tap Update Now to install cleanly.")
             .setPriority(NotificationCompat.PRIORITY_LOW)

@@ -1,4 +1,4 @@
-package com.tulalog.ledger.data
+package com.hisaabkitaab.ledger.data
 
 import android.content.Context
 import androidx.room.Database
@@ -14,21 +14,21 @@ import androidx.room.RoomDatabase
     version = 1,
     exportSchema = false
 )
-abstract class TulaLogDatabase : RoomDatabase() {
+abstract class HisaabKitaabDatabase : RoomDatabase() {
     abstract fun customerDao(): CustomerDao
     abstract fun transactionDao(): TransactionDao
     abstract fun callRecordingDao(): CallRecordingDao
 
     companion object {
         @Volatile
-        private var INSTANCE: TulaLogDatabase? = null
+        private var INSTANCE: HisaabKitaabDatabase? = null
 
-        fun getInstance(context: Context): TulaLogDatabase {
+        fun getInstance(context: Context): HisaabKitaabDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
-                    TulaLogDatabase::class.java,
-                    "tulalog.db"
+                    HisaabKitaabDatabase::class.java,
+                    "hisaab_kitaab.db"
                 ).build().also { INSTANCE = it }
             }
         }

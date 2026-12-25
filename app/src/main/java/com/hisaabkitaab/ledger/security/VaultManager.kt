@@ -1,4 +1,4 @@
-package com.tulalog.ledger.security
+package com.hisaabkitaab.ledger.security
 
 import android.content.Context
 import android.content.Intent
@@ -24,7 +24,7 @@ object VaultManager {
     const val MANIFEST_FILE = "manifest.json"
     const val DB_DIR = "db"
     const val MEDIA_DIR = "media"
-    const val BACKUP_FILE = "tulalog-backup.enc"
+    const val BACKUP_FILE = "hisaabkitaab-backup.enc"
     const val SCHEMA_VERSION = 1
 
     data class VaultManifest(

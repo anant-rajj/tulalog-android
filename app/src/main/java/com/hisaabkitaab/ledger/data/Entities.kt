@@ -1,4 +1,4 @@
-package com.tulalog.ledger.data
+package com.hisaabkitaab.ledger.data
 
 import androidx.room.Entity
 import androidx.room.ForeignKey

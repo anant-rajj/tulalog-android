@@ -1,4 +1,4 @@
-package com.tulalog.ledger.ui.theme
+package com.hisaabkitaab.ledger.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
@@ -29,7 +29,7 @@ private val TulaColorScheme = lightColorScheme(
 )
 
 @Composable
-fun TulaLogTheme(content: @Composable () -> Unit) {
+fun HisaabKitaabTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = TulaColorScheme,
         content = content
