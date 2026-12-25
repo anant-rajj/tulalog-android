@@ -30,7 +30,7 @@ data class CustomerSummary(
 
 data class HomeUiState(
     val businessName: String = "My Business",
-    val location: String = "Moradabad, Uttar Pradesh",
+    val location: String = "Location not set",
     val totalYouWillGetPaise: Long = 0L,
     val totalYouWillGivePaise: Long = 0L,
     val customers: List<CustomerSummary> = emptyList()

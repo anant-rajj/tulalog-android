@@ -41,6 +41,7 @@ import com.tulalog.ledger.util.CalcState
 import kotlinx.coroutines.launch
 import com.tulalog.ledger.util.Formatters
 import com.tulalog.ledger.util.IntentHelpers
+import com.tulalog.ledger.util.LocalLocationHelper
 import com.tulalog.ledger.util.ReminderNotifier
 import com.tulalog.ledger.util.SafeCalculator
 import kotlin.math.roundToLong
@@ -169,9 +170,41 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    var currentLocationText by remember(state.location) { mutableStateOf(state.location) }
+                    val locScope = rememberCoroutineScope()
+                    val locPermLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        if (granted) {
+                            locScope.launch {
+                                LocalLocationHelper.getCityState(ctx)?.let { currentLocationText = it }
+                            }
+                        }
+                    }
+                    LaunchedEffect(Unit) {
+                        if (LocalLocationHelper.hasLocationPermission(ctx)) {
+                            LocalLocationHelper.getCityState(ctx)?.let { currentLocationText = it }
+                        } else {
+                            locPermLauncher.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    }
                     Column {
                         Text(state.businessName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(state.location, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                        Text(
+                            currentLocationText,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 12.sp,
+                            modifier = Modifier.clickable {
+                                if (LocalLocationHelper.hasLocationPermission(ctx)) {
+                                    locScope.launch {
+                                        val city = LocalLocationHelper.getCityState(ctx)
+                                        if (city != null) currentLocationText = city
+                                    }
+                                } else {
+                                    locPermLauncher.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                                }
+                            }
+                        )
                     }
                     val scope = rememberCoroutineScope()
                     var updateStatus by remember { mutableStateOf<AppUpdatePolicy.UpdateStatus?>(null) }
