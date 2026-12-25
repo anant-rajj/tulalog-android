@@ -865,6 +865,23 @@ fun CallRecordingsScreen(
         }
     }
 
+    val audioPerm = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+        android.Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        android.Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val audioPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            vm.autoScanPhoneRecordings { count ->
+                Toast.makeText(ctx, "Found $count matching call recording(s)", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(ctx, "Audio permission needed to auto-find call recordings", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val singleAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val c = customer
         if (uri != null && c != null) {
@@ -898,24 +915,30 @@ fun CallRecordingsScreen(
             modifier = Modifier.fillMaxWidth().padding(12.dp)
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Samsung One UI Recordings/Call/ Folder", fontWeight = FontWeight.Bold, color = TulaPrimary, fontSize = 13.sp)
+                Text("Automatic Call Recording Match", fontWeight = FontWeight.Bold, color = TulaPrimary, fontSize = 13.sp)
                 Text(
-                    "Grant one-time access to Internal storage/Recordings/Call/. Hisaab Kitaab automatically matches audio filenames by phone number or name and lets you attach context notes.",
+                    "Tap Auto-Find Calls to automatically detect and match call recordings on your phone — no folder browsing needed. Or use Attach Audio for any file.",
                     fontSize = 12.sp,
                     color = TulaMuted
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            if (safFolder == null) folderPicker.launch(null)
-                            else vm.rescanSafFolder { count ->
-                                Toast.makeText(ctx, "Found $count new recording(s)", Toast.LENGTH_SHORT).show()
+                            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                ctx, audioPerm
+                            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                vm.autoScanPhoneRecordings { count ->
+                                    Toast.makeText(ctx, "Found $count matching call recording(s)", Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                audioPermLauncher.launch(audioPerm)
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = TulaPrimary),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (safFolder == null) "Link Call Folder" else "Rescan Folder", fontSize = 12.sp)
+                        Text("Auto-Find Calls", fontSize = 12.sp)
                     }
                     OutlinedButton(
                         onClick = { singleAudioPicker.launch(arrayOf("audio/*")) },

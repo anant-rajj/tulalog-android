@@ -1,8 +1,11 @@
 package com.tulalog.ledger.util
 
+import android.content.ContentUris
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
 import com.tulalog.ledger.data.CallRecordingEntity
 import com.tulalog.ledger.data.CustomerEntity
@@ -64,6 +67,79 @@ object CallRecordingScanner {
                     contextNote = ""
                 )
             )
+        }
+        return matched
+    }
+
+    /**
+     * Automatically finds call recordings on the phone via MediaStore (zero folder picking!).
+     * Matches filenames/titles by last 10 phone digits or customer name.
+     */
+    suspend fun autoScanMediaStore(
+        context: Context,
+        customers: List<CustomerEntity>,
+        existingUris: Set<String>
+    ): List<CallRecordingEntity> = withContext(Dispatchers.IO) {
+        val matched = mutableListOf<CallRecordingEntity>()
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val relCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Audio.Media.RELATIVE_PATH
+        } else {
+            MediaStore.Audio.Media.DATA
+        }
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATE_MODIFIED,
+            relCol
+        )
+        runCatching {
+            context.contentResolver.query(
+                collection,
+                projection,
+                null,
+                null,
+                "${MediaStore.Audio.Media.DATE_MODIFIED} DESC"
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val durIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val modIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
+                val relIdx = cursor.getColumnIndex(relCol)
+
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameIdx) ?: continue
+                    val relPath = if (relIdx >= 0) cursor.getString(relIdx) ?: "" else ""
+                    val looksLikeCall = relPath.contains("Call", ignoreCase = true) ||
+                        relPath.contains("Record", ignoreCase = true) ||
+                        name.contains("Call", ignoreCase = true)
+                    if (!looksLikeCall) continue
+
+                    val id = cursor.getLong(idIdx)
+                    val uri = ContentUris.withAppendedId(collection, id)
+                    val uriStr = uri.toString()
+                    if (uriStr in existingUris) continue
+
+                    val modMillis = cursor.getLong(modIdx) * 1000L
+                    val (parsedCaller, parsedTimestamp) = parseSamsungMeta(name, modMillis)
+                    val customer = matchCustomer(parsedCaller, name, customers) ?: continue
+                    val durSec = (cursor.getLong(durIdx) / 1000L).coerceAtLeast(0L)
+
+                    matched.add(
+                        CallRecordingEntity(
+                            id = "rec_" + UUID.randomUUID().toString().take(8),
+                            customerId = customer.id,
+                            phone = customer.phone,
+                            fileName = name,
+                            contentUri = uriStr,
+                            recordedAtMillis = parsedTimestamp,
+                            durationSec = durSec,
+                            contextNote = ""
+                        )
+                    )
+                }
+            }
         }
         matched
     }

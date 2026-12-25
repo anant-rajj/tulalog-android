@@ -168,6 +168,19 @@ class TulaLogViewModel(
         }
     }
 
+    fun autoScanPhoneRecordings(onScanned: (Int) -> Unit) {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val customers = db.customerDao().getAllOnce()
+            val existing = db.callRecordingDao().getAllIndexedUris().toSet()
+            val found = CallRecordingScanner.autoScanMediaStore(ctx, customers, existing)
+            if (found.isNotEmpty()) {
+                db.callRecordingDao().insertAllIgnore(found)
+            }
+            onScanned(found.size)
+        }
+    }
+
     fun attachManualRecording(customer: CustomerEntity, audioUri: Uri, fileName: String) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
