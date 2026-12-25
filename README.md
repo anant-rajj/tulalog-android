@@ -1,4 +1,10 @@
-# TulaLog — Android Studio Project (Kotlin + Jetpack Compose + Room)
+# Hisaab Kitaab (formerly TulaLog)
+
+<p align="center">
+  <img src="docs/assets/hisaab-kitaab-logo.jpg" alt="Hisaab Kitaab Logo" width="128" />
+</p>
+
+Offline-first, zero-server Android customer ledger app built with **Kotlin + Jetpack Compose + Room SQLite**.
 
 A clean-room, offline-first customer credit ledger inspired by the core **Customers** workflow, stripped of Suppliers/Bills/Items/More bloat, with a bug-free safe calculator and **Samsung One UI `Recordings/Call/` SAF folder indexing**.
 
