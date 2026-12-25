@@ -225,7 +225,7 @@ object VaultSyncEngine {
                         phone = o.getString("phone"),
                         fileName = o.getString("fileName"),
                         contentUri = o.getString("contentUri"),
-                        recordedAtMillis = o.getLong("recordedAtMillis", System.currentTimeMillis()),
+                        recordedAtMillis = o.optLong("recordedAtMillis", System.currentTimeMillis()),
                         durationSec = o.optLong("durationSec", 0L),
                         contextNote = o.optString("contextNote", "")
                     )
