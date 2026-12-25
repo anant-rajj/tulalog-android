@@ -36,6 +36,7 @@ import com.tulalog.ledger.data.CallRecordingEntity
 import com.tulalog.ledger.data.TransactionEntity
 import com.tulalog.ledger.ui.theme.*
 import com.tulalog.ledger.update.AppUpdatePolicy
+import com.tulalog.ledger.update.InAppUpdater
 import com.tulalog.ledger.util.CalcState
 import kotlinx.coroutines.launch
 import com.tulalog.ledger.util.Formatters
@@ -174,6 +175,8 @@ fun HomeScreen(
                     }
                     val scope = rememberCoroutineScope()
                     var updateStatus by remember { mutableStateOf<AppUpdatePolicy.UpdateStatus?>(null) }
+                    var downloadingUpdate by remember { mutableStateOf(false) }
+                    var downloadProgress by remember { mutableIntStateOf(0) }
                     val notifPermLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestPermission()
                     ) { /* permission handled cleanly on Android 13+ */ }
@@ -198,6 +201,8 @@ fun HomeScreen(
                                 val res = AppUpdatePolicy.checkGitHubRelease(ctx)
                                 if (res.updateAvailable) {
                                     updateStatus = res
+                                } else if (res.error != null) {
+                                    Toast.makeText(ctx, "Update check failed: ${res.error}", Toast.LENGTH_SHORT).show()
                                 } else {
                                     Toast.makeText(ctx, "Up to date (v${res.currentVersion})", Toast.LENGTH_SHORT).show()
                                 }
@@ -214,24 +219,58 @@ fun HomeScreen(
                     }
                     updateStatus?.let { upd ->
                         AlertDialog(
-                            onDismissRequest = { updateStatus = null },
+                            onDismissRequest = { if (!downloadingUpdate) updateStatus = null },
                             title = { Text("Update Available (${upd.latestVersion})") },
                             text = {
-                                Text(
-                                    "You are on v${upd.currentVersion}. Tap Update Now to download the latest Hisaab Kitaab APK from GitHub Releases. All local data stays safe."
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        if (downloadingUpdate)
+                                            "Downloading update inside the app: $downloadProgress%"
+                                        else
+                                            "You are on v${upd.currentVersion}. Tap Update Now to download and install directly inside the app — all local data stays safe."
+                                    )
+                                    if (downloadingUpdate) {
+                                        LinearProgressIndicator(
+                                            progress = { downloadProgress / 100f },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
                             },
                             confirmButton = {
-                                TextButton(onClick = {
-                                    updateStatus = null
-                                    AppUpdatePolicy.openDownload(ctx, upd.downloadUrl)
-                                }) {
-                                    Text("Update Now", color = TulaPrimary, fontWeight = FontWeight.Bold)
+                                TextButton(
+                                    enabled = !downloadingUpdate,
+                                    onClick = {
+                                        downloadingUpdate = true
+                                        downloadProgress = 0
+                                        scope.launch {
+                                            InAppUpdater.downloadAndInstall(
+                                                context = ctx,
+                                                apkUrl = upd.downloadUrl,
+                                                versionTag = upd.latestVersion ?: "latest",
+                                                onProgress = { pct -> downloadProgress = pct },
+                                                onError = { msg ->
+                                                    downloadingUpdate = false
+                                                    Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                                                }
+                                            )
+                                            downloadingUpdate = false
+                                            updateStatus = null
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        if (downloadingUpdate) "Downloading..." else "Update Now",
+                                        color = TulaPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             },
                             dismissButton = {
-                                TextButton(onClick = { updateStatus = null }) {
-                                    Text("Later")
+                                if (!downloadingUpdate) {
+                                    TextButton(onClick = { updateStatus = null }) {
+                                        Text("Later")
+                                    }
                                 }
                             }
                         )

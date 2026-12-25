@@ -44,7 +44,8 @@ object AppUpdatePolicy {
         val updateAvailable: Boolean,
         val downloadUrl: String = RELEASES_PAGE_URL,
         val releaseNotes: String = "",
-        val urgency: UpdateUrgency = UpdateUrgency.FLEXIBLE
+        val urgency: UpdateUrgency = UpdateUrgency.FLEXIBLE,
+        val error: String? = null
     )
 
     fun getInstalledVersion(context: Context): String {
@@ -83,7 +84,8 @@ object AppUpdatePolicy {
                     track = UpdateTrack.DIRECT_GITHUB_RELEASE,
                     currentVersion = current,
                     latestVersion = null,
-                    updateAvailable = false
+                    updateAvailable = false,
+                    error = "HTTP ${conn.responseCode}"
                 )
             }
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -113,12 +115,13 @@ object AppUpdatePolicy {
                 downloadUrl = apkUrl,
                 releaseNotes = notes
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             UpdateStatus(
                 track = UpdateTrack.DIRECT_GITHUB_RELEASE,
                 currentVersion = current,
                 latestVersion = null,
-                updateAvailable = false
+                updateAvailable = false,
+                error = e.message ?: "Network error"
             )
         } finally {
             conn?.disconnect()
