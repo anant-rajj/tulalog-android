@@ -40,6 +40,7 @@ import com.tulalog.ledger.util.CalcState
 import kotlinx.coroutines.launch
 import com.tulalog.ledger.util.Formatters
 import com.tulalog.ledger.util.IntentHelpers
+import com.tulalog.ledger.util.ReminderNotifier
 import com.tulalog.ledger.util.SafeCalculator
 import kotlin.math.roundToLong
 
@@ -173,9 +174,21 @@ fun HomeScreen(
                     }
                     val scope = rememberCoroutineScope()
                     var updateStatus by remember { mutableStateOf<AppUpdatePolicy.UpdateStatus?>(null) }
+                    val notifPermLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission()
+                    ) { /* permission handled cleanly on Android 13+ */ }
                     LaunchedEffect(Unit) {
+                        ReminderNotifier.ensureChannels(ctx)
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                            !ReminderNotifier.hasNotificationPermission(ctx)
+                        ) {
+                            notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
                         val res = AppUpdatePolicy.checkGitHubRelease(ctx)
-                        if (res.updateAvailable) updateStatus = res
+                        if (res.updateAvailable) {
+                            updateStatus = res
+                            res.latestVersion?.let { ReminderNotifier.showUpdateAlert(ctx, it) }
+                        }
                     }
                     Surface(
                         color = Color.White.copy(alpha = 0.16f),
