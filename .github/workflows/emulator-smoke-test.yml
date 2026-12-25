@@ -45,21 +45,4 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            set -e
-            adb logcat -c
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            echo "Launching TulaLog on Android API ${{ matrix.api-level }}..."
-            adb shell am start -W -n com.tulalog.ledger/.MainActivity
-            sleep 5
-            PID=$(adb shell pidof com.tulalog.ledger || true)
-            if [ -z "$PID" ]; then
-              echo "ERROR: TulaLog process is not running!"
-              adb logcat -d | tail -n 120
-              exit 1
-            fi
-            if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com\.tulalog\.ledger"; then
-              echo "ERROR: Crash detected in logcat!"
-              exit 1
-            fi
-            echo "PASS: TulaLog installed and running cleanly on API ${{ matrix.api-level }} (PID=$PID)"
+          script: bash scripts/smoke-test.sh
