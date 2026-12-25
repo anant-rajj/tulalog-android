@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Minimum-scope manifest: zero dangerous permissions required for core ledger.
+         - Calling uses ACTION_DIAL (no CALL_PHONE needed)
+         - SMS uses ACTION_SENDTO smsto: (no SEND_SMS needed)
+         - Contact picking uses ACTION_PICK (no READ_CONTACTS needed)
+         - Photos use Android Photo Picker (no READ_MEDIA_IMAGES needed)
+         - Call recordings & vault use Storage Access Framework (ACTION_OPEN_DOCUMENT_TREE)
+         - No READ_CALL_LOG, no AccessibilityService recording, no user-data server -->
+
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".TulaLogApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false"
+        android:icon="@drawable/ic_launcher_tulalog"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_launcher_tulalog"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.TulaLog">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
