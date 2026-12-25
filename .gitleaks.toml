@@ -1,0 +1,12 @@
+title = "TulaLog Gitleaks Security Policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow obvious documentation placeholders only"
+regexes = [
+  '''980000000[0-9]''',
+  '''example\.com''',
+  '''127\.0\.0\.1''',
+]
