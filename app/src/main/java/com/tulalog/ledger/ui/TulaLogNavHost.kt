@@ -391,9 +391,9 @@ fun AddCustomerScreen(
             OutlinedButton(
                 onClick = {
                     val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
-                    if (intent.resolveActivity(ctx.packageManager) != null) {
+                    try {
                         pickContactLauncher.launch(intent)
-                    } else {
+                    } catch (_: android.content.ActivityNotFoundException) {
                         Toast.makeText(ctx, "No Contacts app available", Toast.LENGTH_SHORT).show()
                     }
                 },
