@@ -128,6 +128,7 @@ class HisaabKitaabViewModel(
         val ctx = getApplication<Application>()
         CollectionReminderScheduler.cancel(ctx, customer.id)
         CustomerPhotoHelper.deletePhoto(ctx, customer.id)
+        ProfilePrefs.clearCustomerChannel(ctx, customer.id)
         viewModelScope.launch { db.customerDao().delete(customer) }
     }
 

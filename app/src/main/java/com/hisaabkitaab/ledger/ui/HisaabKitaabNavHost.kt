@@ -145,6 +145,8 @@ fun HomeScreen(
     var deleteConfirmCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var photoTargetCustomerId by remember { mutableStateOf<String?>(null) }
     var photoVersion by remember { mutableIntStateOf(0) }
+    var channelDialogTarget by remember { mutableStateOf<Pair<CustomerEntity, String>?>(null) }
+    var prefVersion by remember { mutableIntStateOf(0) }
     val homeScope = rememberCoroutineScope()
     val ctx = LocalContext.current
 
@@ -603,11 +605,12 @@ fun HomeScreen(
                                     balancePaise = bal,
                                     settings = profile
                                 )
+                                val savedChannel = ProfilePrefs.getCustomerChannel(ctx, target.id)
                                 menuCustomer = null
-                                if (profile.autoSendChannel == ProfileSettings.CHANNEL_SMS) {
-                                    IntentHelpers.openSmsComposer(ctx, target.phone, msg)
-                                } else {
-                                    IntentHelpers.openWhatsAppReminder(ctx, target.phone, msg)
+                                when (savedChannel) {
+                                    ProfileSettings.CHANNEL_WHATSAPP -> IntentHelpers.openWhatsAppReminder(ctx, target.phone, msg)
+                                    ProfileSettings.CHANNEL_SMS -> IntentHelpers.openSmsComposer(ctx, target.phone, msg)
+                                    else -> channelDialogTarget = target to msg
                                 }
                             }
                             .padding(vertical = 12.dp),
@@ -616,6 +619,43 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Default.Chat, contentDescription = null, tint = TulaPrimary)
                         Text("Send Reminder", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                    HorizontalDivider(color = Color(0xFFEEF2F6))
+                    val savedPref = remember(target.id, prefVersion) {
+                        ProfilePrefs.getCustomerChannel(ctx, target.id)
+                    }
+                    val prefLabel = when (savedPref) {
+                        ProfileSettings.CHANNEL_WHATSAPP -> "Always WhatsApp"
+                        ProfileSettings.CHANNEL_SMS -> "Always SMS"
+                        else -> "Ask every time"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val next = when (savedPref) {
+                                    ProfilePrefs.CUSTOMER_CHANNEL_ASK -> ProfileSettings.CHANNEL_WHATSAPP
+                                    ProfileSettings.CHANNEL_WHATSAPP -> ProfileSettings.CHANNEL_SMS
+                                    else -> ProfilePrefs.CUSTOMER_CHANNEL_ASK
+                                }
+                                ProfilePrefs.setCustomerChannel(ctx, target.id, next)
+                                prefVersion++
+                                val nextLabel = when (next) {
+                                    ProfileSettings.CHANNEL_WHATSAPP -> "Always WhatsApp"
+                                    ProfileSettings.CHANNEL_SMS -> "Always SMS"
+                                    else -> "Ask every time"
+                                }
+                                Toast.makeText(ctx, "${target.name}: $nextLabel", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Sms, contentDescription = null, tint = TulaPrimary)
+                        Column {
+                            Text("Message App (this person)", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(prefLabel, fontSize = 12.sp, color = TulaMuted)
+                        }
                     }
                     HorizontalDivider(color = Color(0xFFEEF2F6))
                     Row(
@@ -668,6 +708,70 @@ fun HomeScreen(
             }
         )
     }
+
+    channelDialogTarget?.let { (target, msg) ->
+        SendChannelDialog(
+            customerName = target.name,
+            onDismiss = { channelDialogTarget = null },
+            onSelect = { chosen, rememberForCustomer ->
+                if (rememberForCustomer) {
+                    ProfilePrefs.setCustomerChannel(ctx, target.id, chosen)
+                    prefVersion++
+                }
+                channelDialogTarget = null
+                when (chosen) {
+                    ProfileSettings.CHANNEL_WHATSAPP -> IntentHelpers.openWhatsAppReminder(ctx, target.phone, msg)
+                    ProfileSettings.CHANNEL_SMS -> IntentHelpers.openSmsComposer(ctx, target.phone, msg)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SendChannelDialog(
+    customerName: String,
+    onDismiss: () -> Unit,
+    onSelect: (channel: String, rememberForCustomer: Boolean) -> Unit
+) {
+    var rememberChoice by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Send message via...") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Choose how to message $customerName:", fontSize = 13.sp, color = TulaMuted)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { rememberChoice = !rememberChoice },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = rememberChoice, onCheckedChange = { rememberChoice = it })
+                    Text("Always use this for $customerName", fontSize = 13.sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onSelect(ProfileSettings.CHANNEL_WHATSAPP, rememberChoice) },
+                        colors = ButtonDefaults.buttonColors(containerColor = TulaGotGreen),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("WhatsApp", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    Button(
+                        onClick = { onSelect(ProfileSettings.CHANNEL_SMS, rememberChoice) },
+                        colors = ButtonDefaults.buttonColors(containerColor = TulaPrimary),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("SMS", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Skip")
+            }
+        }
+    )
 }
 
 @Composable
@@ -1083,6 +1187,7 @@ fun TransactionEntryScreen(
     val customer by vm.observeCustomer(customerId).collectAsState(initial = null)
     val txs by vm.observeTransactions(customerId).collectAsState(initial = emptyList())
     val profile by vm.profile.collectAsState()
+    var pendingSend by remember { mutableStateOf<Pair<CustomerEntity, String>?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null && attachments.size < 4) attachments.add("photo::BillPhoto::${uri}")
@@ -1164,13 +1269,20 @@ fun TransactionEntryScreen(
                         if (c != null && profile.autoSendChannel != ProfileSettings.CHANNEL_OFF) {
                             val tpl = if (type == "GAVE") profile.gaveTemplate else profile.gotTemplate
                             val msg = ProfilePrefs.formatMessage(tpl, c.name, paise, newBal, profile)
-                            if (profile.autoSendChannel == ProfileSettings.CHANNEL_SMS) {
-                                IntentHelpers.openSmsComposer(ctx, c.phone, msg)
-                            } else {
-                                IntentHelpers.openWhatsAppReminder(ctx, c.phone, msg)
+                            when (ProfilePrefs.getCustomerChannel(ctx, c.id)) {
+                                ProfileSettings.CHANNEL_WHATSAPP -> {
+                                    IntentHelpers.openWhatsAppReminder(ctx, c.phone, msg)
+                                    onBack()
+                                }
+                                ProfileSettings.CHANNEL_SMS -> {
+                                    IntentHelpers.openSmsComposer(ctx, c.phone, msg)
+                                    onBack()
+                                }
+                                else -> pendingSend = c to msg
                             }
+                        } else {
+                            onBack()
                         }
-                        onBack()
                     }
                 },
                 enabled = eval.ok && eval.value > 0.0,
@@ -1207,6 +1319,27 @@ fun TransactionEntryScreen(
                 }
             }
         }
+    }
+
+    pendingSend?.let { (target, msg) ->
+        SendChannelDialog(
+            customerName = target.name,
+            onDismiss = {
+                pendingSend = null
+                onBack()
+            },
+            onSelect = { chosen, rememberForCustomer ->
+                if (rememberForCustomer) {
+                    ProfilePrefs.setCustomerChannel(ctx, target.id, chosen)
+                }
+                pendingSend = null
+                when (chosen) {
+                    ProfileSettings.CHANNEL_WHATSAPP -> IntentHelpers.openWhatsAppReminder(ctx, target.phone, msg)
+                    ProfileSettings.CHANNEL_SMS -> IntentHelpers.openSmsComposer(ctx, target.phone, msg)
+                }
+                onBack()
+            }
+        )
     }
 }
 

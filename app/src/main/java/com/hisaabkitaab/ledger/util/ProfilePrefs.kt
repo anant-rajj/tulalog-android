@@ -29,12 +29,34 @@ data class ProfileSettings(
 
 object ProfilePrefs {
     private const val PREFS_NAME = "hisaabkitaab_prefs"
+    private const val CUSTOMER_CHANNEL_PREFS = "hisaabkitaab_customer_channels"
     private const val KEY_NAME = "owner_name"
     private const val KEY_PHONE = "owner_phone"
     private const val KEY_GAVE = "msg_gave_template"
     private const val KEY_GOT = "msg_got_template"
     private const val KEY_REMINDER = "msg_reminder_template"
     private const val KEY_CHANNEL = "auto_send_channel"
+
+    const val CUSTOMER_CHANNEL_ASK = "ASK"
+
+    fun getCustomerChannel(context: Context, customerId: String): String {
+        val p = context.getSharedPreferences(CUSTOMER_CHANNEL_PREFS, Context.MODE_PRIVATE)
+        return p.getString(customerId, CUSTOMER_CHANNEL_ASK) ?: CUSTOMER_CHANNEL_ASK
+    }
+
+    fun setCustomerChannel(context: Context, customerId: String, channel: String) {
+        val p = context.getSharedPreferences(CUSTOMER_CHANNEL_PREFS, Context.MODE_PRIVATE)
+        if (channel == CUSTOMER_CHANNEL_ASK) {
+            p.edit().remove(customerId).apply()
+        } else {
+            p.edit().putString(customerId, channel).apply()
+        }
+    }
+
+    fun clearCustomerChannel(context: Context, customerId: String) {
+        context.getSharedPreferences(CUSTOMER_CHANNEL_PREFS, Context.MODE_PRIVATE)
+            .edit().remove(customerId).apply()
+    }
 
     fun load(context: Context): ProfileSettings {
         val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
