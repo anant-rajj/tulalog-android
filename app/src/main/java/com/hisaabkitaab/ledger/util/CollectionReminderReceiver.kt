@@ -43,12 +43,14 @@ object CollectionReminderScheduler {
         customerId: String,
         customerName: String,
         amountFormatted: String,
-        dateCal: Calendar
+        dateCal: Calendar,
+        hourOfDay: Int = 9,
+        minute: Int = 0
     ) {
         val mgr = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val trigger = (dateCal.clone() as Calendar).apply {
-            set(Calendar.HOUR_OF_DAY, 9)
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, hourOfDay)
+            set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }

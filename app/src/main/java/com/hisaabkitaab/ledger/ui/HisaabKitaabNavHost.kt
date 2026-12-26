@@ -960,30 +960,66 @@ fun LedgerScreen(
                     }
                     HorizontalDivider(color = TulaBorder)
                     val dateFmt = remember { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.ENGLISH) }
+                    val timeFmt = remember { java.text.SimpleDateFormat("hh:mm a", java.util.Locale.ENGLISH) }
                     val isoFmt = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
+                    val ledgerProfile by vm.profile.collectAsState()
+                    var pendingColCal by remember { mutableStateOf<java.util.Calendar?>(null) }
+                    var pendingHour by remember { mutableIntStateOf(9) }
+                    var pendingMinute by remember { mutableIntStateOf(0) }
+                    var pendingCustomerMsg by remember { mutableStateOf<String?>(null) }
                     val displayColDate = remember(c.reminderDateIso) {
                         val iso = c.reminderDateIso
                         if (iso.isNullOrBlank()) null
                         else runCatching { isoFmt.parse(iso)?.let { dateFmt.format(it) } }.getOrNull() ?: iso
                     }
-                    fun saveColDate(cal: java.util.Calendar) {
+                    fun formatPickedTime(h: Int, m: Int): String {
+                        val tCal = java.util.Calendar.getInstance().apply {
+                            set(java.util.Calendar.HOUR_OF_DAY, h)
+                            set(java.util.Calendar.MINUTE, m)
+                        }
+                        return timeFmt.format(tCal.time)
+                    }
+                    fun scheduleForMe(cal: java.util.Calendar, h: Int, m: Int) {
                         val iso = isoFmt.format(cal.time)
                         val label = dateFmt.format(cal.time)
+                        val tLabel = formatPickedTime(h, m)
                         vm.setCollectionDate(c, iso)
                         CollectionReminderScheduler.schedule(
                             context = ctx,
                             customerId = c.id,
                             customerName = c.name,
                             amountFormatted = Formatters.formatInr(netBalance),
-                            dateCal = cal
+                            dateCal = cal,
+                            hourOfDay = h,
+                            minute = m
                         )
                         ReminderNotifier.showReminder(
                             ctx,
                             c.id.hashCode(),
                             "Collection date set: ${c.name}",
-                            "Reminder scheduled for $label at 9:00 AM (${Formatters.formatInr(netBalance)})"
+                            "Reminder scheduled for $label at $tLabel (${Formatters.formatInr(netBalance)})"
                         )
-                        Toast.makeText(ctx, "Collection reminder scheduled for $label", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Reminder set for $label at $tLabel", Toast.LENGTH_SHORT).show()
+                    }
+                    fun sendToCustomerForDate(cal: java.util.Calendar, h: Int, m: Int) {
+                        val label = dateFmt.format(cal.time)
+                        val tLabel = formatPickedTime(h, m)
+                        val baseMsg = ProfilePrefs.formatMessage(
+                            template = ledgerProfile.reminderTemplate,
+                            customerName = c.name,
+                            amountPaise = 0L,
+                            balancePaise = netBalance,
+                            settings = ledgerProfile
+                        )
+                        val msg = "$baseMsg (Due date: $label, $tLabel)"
+                        when (ProfilePrefs.getCustomerChannel(ctx, c.id)) {
+                            ProfileSettings.CHANNEL_WHATSAPP -> IntentHelpers.openWhatsAppReminder(ctx, c.phone, msg)
+                            ProfileSettings.CHANNEL_SMS -> IntentHelpers.openSmsComposer(ctx, c.phone, msg)
+                            else -> pendingCustomerMsg = msg
+                        }
+                    }
+                    fun pickCollectionDate(cal: java.util.Calendar) {
+                        pendingColCal = cal
                     }
                     fun openCalendarPicker() {
                         val cal = java.util.Calendar.getInstance()
@@ -994,7 +1030,7 @@ fun LedgerScreen(
                             ctx,
                             { _, y, m, d ->
                                 val picked = java.util.Calendar.getInstance().apply { set(y, m, d) }
-                                saveColDate(picked)
+                                pickCollectionDate(picked)
                             },
                             cal.get(java.util.Calendar.YEAR),
                             cal.get(java.util.Calendar.MONTH),
@@ -1037,20 +1073,108 @@ fun LedgerScreen(
                         AssistChip(
                             onClick = {
                                 val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 7) }
-                                saveColDate(cal)
+                                pickCollectionDate(cal)
                             },
                             label = { Text("Next week", fontSize = 11.sp) }
                         )
                         AssistChip(
                             onClick = {
                                 val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, 1) }
-                                saveColDate(cal)
+                                pickCollectionDate(cal)
                             },
                             label = { Text("Next month", fontSize = 11.sp) }
                         )
                         AssistChip(
                             onClick = { openCalendarPicker() },
                             label = { Text("Calendar", fontSize = 11.sp) }
+                        )
+                    }
+                    pendingColCal?.let { chosenCal ->
+                        val dateLabel = dateFmt.format(chosenCal.time)
+                        val tLabel = formatPickedTime(pendingHour, pendingMinute)
+                        AlertDialog(
+                            onDismissRequest = { pendingColCal = null },
+                            title = { Text("Set Reminder — $dateLabel") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(TulaPrimaryLight)
+                                            .clickable {
+                                                android.app.TimePickerDialog(
+                                                    ctx,
+                                                    { _, h, m ->
+                                                        pendingHour = h
+                                                        pendingMinute = m
+                                                    },
+                                                    pendingHour,
+                                                    pendingMinute,
+                                                    false
+                                                ).show()
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Timer: $tLabel", fontWeight = FontWeight.SemiBold, color = TulaPrimary, fontSize = 14.sp)
+                                        Text("Change", color = TulaPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text("Who is this reminder for?", fontSize = 13.sp, color = TulaMuted)
+                                    Button(
+                                        onClick = {
+                                            pendingColCal = null
+                                            scheduleForMe(chosenCal, pendingHour, pendingMinute)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = TulaPrimary),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("For Me only (phone alarm)", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            pendingColCal = null
+                                            sendToCustomerForDate(chosenCal, pendingHour, pendingMinute)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("For ${c.name} only (WhatsApp/SMS)", color = TulaPrimary, fontWeight = FontWeight.Bold)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            pendingColCal = null
+                                            scheduleForMe(chosenCal, pendingHour, pendingMinute)
+                                            sendToCustomerForDate(chosenCal, pendingHour, pendingMinute)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = TulaGotGreen),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("For Both (Me + ${c.name})", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { pendingColCal = null }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
+                    }
+                    pendingCustomerMsg?.let { msg ->
+                        SendChannelDialog(
+                            customerName = c.name,
+                            onDismiss = { pendingCustomerMsg = null },
+                            onSelect = { chosen, rememberForCustomer ->
+                                if (rememberForCustomer) {
+                                    ProfilePrefs.setCustomerChannel(ctx, c.id, chosen)
+                                }
+                                pendingCustomerMsg = null
+                                when (chosen) {
+                                    ProfileSettings.CHANNEL_WHATSAPP -> IntentHelpers.openWhatsAppReminder(ctx, c.phone, msg)
+                                    ProfileSettings.CHANNEL_SMS -> IntentHelpers.openSmsComposer(ctx, c.phone, msg)
+                                }
+                            }
                         )
                     }
                 }
