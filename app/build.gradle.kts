@@ -13,8 +13,8 @@ android {
         applicationId = "com.hisaabkitaab.ledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.4.1"
+        versionCode = 16
+        versionName = "2.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

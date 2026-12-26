@@ -8,8 +8,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.hisaabkitaab.ledger.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -170,41 +174,71 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    var currentLocationText by remember(state.location) { mutableStateOf(state.location) }
+                    var currentLocationText by remember { mutableStateOf("Finding location...") }
                     val locScope = rememberCoroutineScope()
                     val locPermLauncher = rememberLauncherForActivityResult(
-                        ActivityResultContracts.RequestPermission()
-                    ) { granted ->
+                        ActivityResultContracts.RequestMultiplePermissions()
+                    ) { results ->
+                        val granted = results[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                            results[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
                         if (granted) {
+                            currentLocationText = "Finding location..."
                             locScope.launch {
-                                LocalLocationHelper.getCityState(ctx)?.let { currentLocationText = it }
+                                currentLocationText = LocalLocationHelper.getCityState(ctx) ?: "Tap to refresh location"
                             }
+                        } else {
+                            currentLocationText = "Tap to allow location"
                         }
                     }
                     LaunchedEffect(Unit) {
                         if (LocalLocationHelper.hasLocationPermission(ctx)) {
-                            LocalLocationHelper.getCityState(ctx)?.let { currentLocationText = it }
+                            currentLocationText = LocalLocationHelper.getCityState(ctx) ?: "Tap to refresh location"
                         } else {
-                            locPermLauncher.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                            locPermLauncher.launch(
+                                arrayOf(
+                                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
                         }
                     }
-                    Column {
-                        Text(state.businessName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            currentLocationText,
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp,
-                            modifier = Modifier.clickable {
-                                if (LocalLocationHelper.hasLocationPermission(ctx)) {
-                                    locScope.launch {
-                                        val city = LocalLocationHelper.getCityState(ctx)
-                                        if (city != null) currentLocationText = city
-                                    }
-                                } else {
-                                    locPermLauncher.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                                }
-                            }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.hisaab_kitaab_logo),
+                            contentDescription = "Hisaab Kitaab Logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(8.dp))
                         )
+                        Column {
+                            Text("Hisaab Kitaab", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                currentLocationText,
+                                color = Color.White.copy(alpha = 0.88f),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable {
+                                    if (LocalLocationHelper.hasLocationPermission(ctx)) {
+                                        currentLocationText = "Finding location..."
+                                        locScope.launch {
+                                            currentLocationText = LocalLocationHelper.getCityState(ctx) ?: "Tap to refresh location"
+                                        }
+                                    } else {
+                                        locPermLauncher.launch(
+                                            arrayOf(
+                                                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                                android.Manifest.permission.ACCESS_COARSE_LOCATION
+                                            )
+                                        )
+                                    }
+                                }
+                            )
+                        }
                     }
                     val scope = rememberCoroutineScope()
                     var updateStatus by remember { mutableStateOf<AppUpdatePolicy.UpdateStatus?>(null) }
