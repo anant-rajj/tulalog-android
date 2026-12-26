@@ -57,6 +57,8 @@ import com.hisaabkitaab.ledger.util.CustomerPhotoHelper
 import com.hisaabkitaab.ledger.util.Formatters
 import com.hisaabkitaab.ledger.util.IntentHelpers
 import com.hisaabkitaab.ledger.util.LocalLocationHelper
+import com.hisaabkitaab.ledger.util.ProfilePrefs
+import com.hisaabkitaab.ledger.util.ProfileSettings
 import com.hisaabkitaab.ledger.util.ReminderNotifier
 import com.hisaabkitaab.ledger.util.SafeCalculator
 import kotlin.math.roundToLong
@@ -69,11 +71,18 @@ fun HisaabKitaabNavHost(vm: HisaabKitaabViewModel) {
             HomeScreen(
                 vm = vm,
                 onOpenCustomer = { id -> navController.navigate("ledger/$id") },
+                onOpenProfile = { navController.navigate("profile") },
                 onAddCustomer = { name, phone ->
                     val encName = Uri.encode(name)
                     val encPhone = Uri.encode(phone)
                     navController.navigate("customer_form?name=$encName&phone=$encPhone")
                 }
+            )
+        }
+        composable("profile") {
+            ProfileScreen(
+                vm = vm,
+                onBack = { navController.popBackStack() }
             )
         }
         composable("customer_form?name={name}&phone={phone}") { entry ->
@@ -126,9 +135,11 @@ fun HisaabKitaabNavHost(vm: HisaabKitaabViewModel) {
 fun HomeScreen(
     vm: HisaabKitaabViewModel,
     onOpenCustomer: (String) -> Unit,
+    onOpenProfile: () -> Unit,
     onAddCustomer: (String, String) -> Unit
 ) {
     val state by vm.homeState.collectAsState()
+    val profile by vm.profile.collectAsState()
     var query by remember { mutableStateOf("") }
     var menuCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var deleteConfirmCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
@@ -245,12 +256,20 @@ fun HomeScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.hisaab_kitaab_logo),
-                            contentDescription = "Hisaab Kitaab Logo",
+                            contentDescription = "Open Profile & Messages",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clickable { onOpenProfile() }
                         )
                         Column {
-                            Text("Hisaab Kitaab", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Hisaab Kitaab",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { onOpenProfile() }
+                            )
                             Text(
                                 currentLocationText,
                                 color = Color.White.copy(alpha = 0.88f),
@@ -570,6 +589,33 @@ fun HomeScreen(
                             Icon(Icons.Default.HideImage, contentDescription = null, tint = TulaMuted)
                             Text("Remove Photo", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         }
+                    }
+                    HorizontalDivider(color = Color(0xFFEEF2F6))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val bal = state.customers.firstOrNull { it.customer.id == target.id }?.balancePaise ?: 0L
+                                val msg = ProfilePrefs.formatMessage(
+                                    template = profile.reminderTemplate,
+                                    customerName = target.name,
+                                    amountPaise = 0L,
+                                    balancePaise = bal,
+                                    settings = profile
+                                )
+                                menuCustomer = null
+                                if (profile.autoSendChannel == ProfileSettings.CHANNEL_SMS) {
+                                    IntentHelpers.openSmsComposer(ctx, target.phone, msg)
+                                } else {
+                                    IntentHelpers.openWhatsAppReminder(ctx, target.phone, msg)
+                                }
+                            }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Chat, contentDescription = null, tint = TulaPrimary)
+                        Text("Send Reminder", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
                     HorizontalDivider(color = Color(0xFFEEF2F6))
                     Row(
@@ -908,6 +954,7 @@ fun LedgerScreen(
         }
 
         // 4-item Action Strip: Report | Reminder | SMS | Recordings
+        val profile by vm.profile.collectAsState()
         Row(
             Modifier.fillMaxWidth().background(Color.White).padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
@@ -916,11 +963,23 @@ fun LedgerScreen(
                 Toast.makeText(ctx, "Statement: ${txs.size} entries • Net ${Formatters.formatInr(netBalance)}", Toast.LENGTH_SHORT).show()
             }
             ActionStripItem(Icons.Default.Chat, "Reminder") {
-                val msg = "Hi ${c.name}, your pending balance is ${Formatters.formatInr(netBalance)}. Thank you!"
+                val msg = ProfilePrefs.formatMessage(
+                    template = profile.reminderTemplate,
+                    customerName = c.name,
+                    amountPaise = 0L,
+                    balancePaise = netBalance,
+                    settings = profile
+                )
                 IntentHelpers.openWhatsAppReminder(ctx, c.phone, msg)
             }
             ActionStripItem(Icons.Default.Sms, "SMS") {
-                val msg = "Hi ${c.name}, balance update: ${Formatters.formatInr(netBalance)}. Thank you!"
+                val msg = ProfilePrefs.formatMessage(
+                    template = profile.reminderTemplate,
+                    customerName = c.name,
+                    amountPaise = 0L,
+                    balancePaise = netBalance,
+                    settings = profile
+                )
                 IntentHelpers.openSmsComposer(ctx, c.phone, msg)
             }
             ActionStripItem(Icons.Default.Mic, if (recs.isEmpty()) "Recordings" else "Rec (${recs.size})") {
@@ -1021,6 +1080,9 @@ fun TransactionEntryScreen(
     val attachments = remember { mutableStateListOf<String>() }
     val ctx = LocalContext.current
     val accent = if (type == "GAVE") TulaGaveRed else TulaGotGreen
+    val customer by vm.observeCustomer(customerId).collectAsState(initial = null)
+    val txs by vm.observeTransactions(customerId).collectAsState(initial = emptyList())
+    val profile by vm.profile.collectAsState()
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null && attachments.size < 4) attachments.add("photo::BillPhoto::${uri}")
@@ -1094,8 +1156,20 @@ fun TransactionEntryScreen(
                 onClick = {
                     if (eval.ok && eval.value > 0.0) {
                         val paise = (eval.value * 100.0).roundToLong()
+                        val oldBal = txs.sumOf { if (it.type == "GAVE") it.amountPaise else -it.amountPaise }
+                        val newBal = oldBal + if (type == "GAVE") paise else -paise
                         vm.saveTransaction(customerId, type, paise, note, System.currentTimeMillis(), attachments.joinToString("|"))
                         Toast.makeText(ctx, "Transaction saved", Toast.LENGTH_SHORT).show()
+                        val c = customer
+                        if (c != null && profile.autoSendChannel != ProfileSettings.CHANNEL_OFF) {
+                            val tpl = if (type == "GAVE") profile.gaveTemplate else profile.gotTemplate
+                            val msg = ProfilePrefs.formatMessage(tpl, c.name, paise, newBal, profile)
+                            if (profile.autoSendChannel == ProfileSettings.CHANNEL_SMS) {
+                                IntentHelpers.openSmsComposer(ctx, c.phone, msg)
+                            } else {
+                                IntentHelpers.openWhatsAppReminder(ctx, c.phone, msg)
+                            }
+                        }
                         onBack()
                     }
                 },
@@ -1132,6 +1206,138 @@ fun TransactionEntryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun ProfileScreen(
+    vm: HisaabKitaabViewModel,
+    onBack: () -> Unit
+) {
+    val current by vm.profile.collectAsState()
+    var ownerName by remember(current) { mutableStateOf(current.ownerName) }
+    var ownerPhone by remember(current) { mutableStateOf(current.ownerPhone) }
+    var gaveTemplate by remember(current) { mutableStateOf(current.gaveTemplate) }
+    var gotTemplate by remember(current) { mutableStateOf(current.gotTemplate) }
+    var reminderTemplate by remember(current) { mutableStateOf(current.reminderTemplate) }
+    var channel by remember(current) { mutableStateOf(current.autoSendChannel) }
+    val ctx = LocalContext.current
+
+    Column(Modifier.fillMaxSize().background(TulaBg)) {
+        Row(
+            Modifier.fillMaxWidth().background(TulaPrimary).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            Text("My Profile & Messages", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("My Profile", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TulaPrimary)
+                        OutlinedTextField(
+                            value = ownerName,
+                            onValueChange = { ownerName = it },
+                            label = { Text("Your Name / Business Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = ownerPhone,
+                            onValueChange = { ownerPhone = it.filter { ch -> ch.isDigit() }.take(10) },
+                            label = { Text("Your Phone Number (+91)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+            item {
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Auto-Send Channel", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TulaPrimary)
+                        Text(
+                            "Opens pre-filled message automatically when you save You Gave or You Got (no restricted SMS permission needed).",
+                            fontSize = 12.sp,
+                            color = TulaMuted
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                ProfileSettings.CHANNEL_WHATSAPP to "WhatsApp",
+                                ProfileSettings.CHANNEL_SMS to "SMS",
+                                ProfileSettings.CHANNEL_OFF to "Off"
+                            ).forEach { (id, label) ->
+                                FilterChip(
+                                    selected = channel == id,
+                                    onClick = { channel = id },
+                                    label = { Text(label, fontWeight = FontWeight.SemiBold) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Message Templates", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TulaPrimary)
+                        Text(
+                            "Placeholders: {customer}  {amount}  {balance}  {business}  {phone}  {date}",
+                            fontSize = 11.5.sp,
+                            color = TulaMuted
+                        )
+                        OutlinedTextField(
+                            value = gaveTemplate,
+                            onValueChange = { gaveTemplate = it },
+                            label = { Text("You Gave Message") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = gotTemplate,
+                            onValueChange = { gotTemplate = it },
+                            label = { Text("You Got Message") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = reminderTemplate,
+                            onValueChange = { reminderTemplate = it },
+                            label = { Text("Payment Reminder Message") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = {
+                vm.updateProfile(
+                    ProfileSettings(
+                        ownerName = ownerName,
+                        ownerPhone = ownerPhone,
+                        gaveTemplate = gaveTemplate,
+                        gotTemplate = gotTemplate,
+                        reminderTemplate = reminderTemplate,
+                        autoSendChannel = channel
+                    )
+                )
+                Toast.makeText(ctx, "Profile & messages saved", Toast.LENGTH_SHORT).show()
+                onBack()
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = TulaPrimary),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp).height(50.dp)
+        ) {
+            Text("SAVE PROFILE", fontWeight = FontWeight.Bold)
         }
     }
 }

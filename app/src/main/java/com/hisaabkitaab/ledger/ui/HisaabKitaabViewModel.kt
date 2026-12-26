@@ -15,6 +15,8 @@ import com.hisaabkitaab.ledger.data.HisaabKitaabDatabase
 import com.hisaabkitaab.ledger.util.CallRecordingScanner
 import com.hisaabkitaab.ledger.util.CollectionReminderScheduler
 import com.hisaabkitaab.ledger.util.CustomerPhotoHelper
+import com.hisaabkitaab.ledger.util.ProfilePrefs
+import com.hisaabkitaab.ledger.util.ProfileSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -48,6 +50,17 @@ class HisaabKitaabViewModel(
     private val _bizLoc = MutableStateFlow(prefs.getString("biz_loc", "Moradabad, Uttar Pradesh") ?: "Moradabad, Uttar Pradesh")
     private val _safFolderUri = MutableStateFlow(prefs.getString("call_rec_tree_uri", null))
     val safFolderUri: StateFlow<String?> = _safFolderUri
+    private val _profile = MutableStateFlow(ProfilePrefs.load(application))
+    val profile: StateFlow<ProfileSettings> = _profile
+
+    fun updateProfile(settings: ProfileSettings) {
+        ProfilePrefs.save(getApplication(), settings)
+        _profile.value = ProfilePrefs.load(getApplication())
+        if (settings.ownerName.isNotBlank()) {
+            _bizName.value = settings.ownerName.trim()
+            prefs.edit().putString("biz_name", settings.ownerName.trim()).apply()
+        }
+    }
 
     val homeState: StateFlow<HomeUiState> = combine(
         _bizName,
