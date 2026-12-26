@@ -43,6 +43,7 @@ import com.hisaabkitaab.ledger.update.AppUpdatePolicy
 import com.hisaabkitaab.ledger.update.InAppUpdater
 import com.hisaabkitaab.ledger.util.CalcState
 import kotlinx.coroutines.launch
+import com.hisaabkitaab.ledger.util.CollectionReminderScheduler
 import com.hisaabkitaab.ledger.util.Formatters
 import com.hisaabkitaab.ledger.util.IntentHelpers
 import com.hisaabkitaab.ledger.util.LocalLocationHelper
@@ -657,13 +658,20 @@ fun LedgerScreen(
                         val iso = isoFmt.format(cal.time)
                         val label = dateFmt.format(cal.time)
                         vm.setCollectionDate(c, iso)
+                        CollectionReminderScheduler.schedule(
+                            context = ctx,
+                            customerId = c.id,
+                            customerName = c.name,
+                            amountFormatted = Formatters.formatInr(netBalance),
+                            dateCal = cal
+                        )
                         ReminderNotifier.showReminder(
                             ctx,
                             c.id.hashCode(),
                             "Collection date set: ${c.name}",
-                            "Reminder scheduled for $label (${Formatters.formatInr(netBalance)})"
+                            "Reminder scheduled for $label at 9:00 AM (${Formatters.formatInr(netBalance)})"
                         )
-                        Toast.makeText(ctx, "Collection date set: $label", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Collection reminder scheduled for $label", Toast.LENGTH_SHORT).show()
                     }
                     fun openCalendarPicker() {
                         val cal = java.util.Calendar.getInstance()
@@ -704,6 +712,7 @@ fun LedgerScreen(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable {
                                     vm.setCollectionDate(c, null)
+                                    CollectionReminderScheduler.cancel(ctx, c.id)
                                     Toast.makeText(ctx, "Collection date cleared", Toast.LENGTH_SHORT).show()
                                 }
                             )
