@@ -13,6 +13,8 @@ import com.hisaabkitaab.ledger.data.CustomerEntity
 import com.hisaabkitaab.ledger.data.TransactionEntity
 import com.hisaabkitaab.ledger.data.HisaabKitaabDatabase
 import com.hisaabkitaab.ledger.util.CallRecordingScanner
+import com.hisaabkitaab.ledger.util.CollectionReminderScheduler
+import com.hisaabkitaab.ledger.util.CustomerPhotoHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -110,6 +112,9 @@ class HisaabKitaabViewModel(
     }
 
     fun deleteCustomer(customer: CustomerEntity) {
+        val ctx = getApplication<Application>()
+        CollectionReminderScheduler.cancel(ctx, customer.id)
+        CustomerPhotoHelper.deletePhoto(ctx, customer.id)
         viewModelScope.launch { db.customerDao().delete(customer) }
     }
 

@@ -8,9 +8,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.hisaabkitaab.ledger.R
@@ -40,13 +43,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.hisaabkitaab.ledger.data.CallRecordingEntity
+import com.hisaabkitaab.ledger.data.CustomerEntity
 import com.hisaabkitaab.ledger.data.TransactionEntity
 import com.hisaabkitaab.ledger.ui.theme.*
 import com.hisaabkitaab.ledger.update.AppUpdatePolicy
 import com.hisaabkitaab.ledger.update.InAppUpdater
 import com.hisaabkitaab.ledger.util.CalcState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.hisaabkitaab.ledger.util.CollectionReminderScheduler
+import com.hisaabkitaab.ledger.util.CustomerPhotoHelper
 import com.hisaabkitaab.ledger.util.Formatters
 import com.hisaabkitaab.ledger.util.IntentHelpers
 import com.hisaabkitaab.ledger.util.LocalLocationHelper
@@ -114,6 +121,7 @@ fun HisaabKitaabNavHost(vm: HisaabKitaabViewModel) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     vm: HisaabKitaabViewModel,
@@ -122,7 +130,32 @@ fun HomeScreen(
 ) {
     val state by vm.homeState.collectAsState()
     var query by remember { mutableStateOf("") }
+    var menuCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
+    var deleteConfirmCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
+    var photoTargetCustomerId by remember { mutableStateOf<String?>(null) }
+    var photoVersion by remember { mutableIntStateOf(0) }
+    val homeScope = rememberCoroutineScope()
     val ctx = LocalContext.current
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val targetId = photoTargetCustomerId ?: return@rememberLauncherForActivityResult
+        photoTargetCustomerId = null
+        if (uri != null) {
+            homeScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    CustomerPhotoHelper.savePhotoFromUri(ctx, targetId, uri)
+                }
+                if (ok) {
+                    photoVersion++
+                    Toast.makeText(ctx, "Photo updated", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, "Could not save selected photo", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     // Zero-permission Android Contact Picker (ACTION_PICK)
     val contactPicker = rememberLauncherForActivityResult(
@@ -436,11 +469,17 @@ fun HomeScreen(
                         row.balancePaise < 0 -> TulaGotGreen
                         else -> TulaMuted
                     }
+                    val avatarBitmap = remember(row.customer.id, photoVersion) {
+                        CustomerPhotoHelper.loadBitmap(ctx, row.customer.id)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Color.White)
-                            .clickable { onOpenCustomer(row.customer.id) }
+                            .combinedClickable(
+                                onClick = { onOpenCustomer(row.customer.id) },
+                                onLongClick = { menuCustomer = row.customer }
+                            )
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -451,11 +490,20 @@ fun HomeScreen(
                                 .background(TulaPrimaryLight),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                row.customer.name.firstOrNull()?.uppercase() ?: "?",
-                                color = TulaPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            if (avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap.asImageBitmap(),
+                                    contentDescription = "${row.customer.name} photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Text(
+                                    row.customer.name.firstOrNull()?.uppercase() ?: "?",
+                                    color = TulaPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -473,6 +521,108 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    menuCustomer?.let { target ->
+        val hasPhoto = remember(target.id, photoVersion) {
+            CustomerPhotoHelper.getPhotoFile(ctx, target.id) != null
+        }
+        AlertDialog(
+            onDismissRequest = { menuCustomer = null },
+            title = {
+                Column {
+                    Text(target.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(Formatters.displayPhone(target.phone), color = TulaMuted, fontSize = 13.sp)
+                }
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                photoTargetCustomerId = target.id
+                                menuCustomer = null
+                                photoPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.AccountCircle, contentDescription = null, tint = TulaPrimary)
+                        Text("Change Photo / Logo", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                    if (hasPhoto) {
+                        HorizontalDivider(color = Color(0xFFEEF2F6))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    CustomerPhotoHelper.deletePhoto(ctx, target.id)
+                                    photoVersion++
+                                    menuCustomer = null
+                                    Toast.makeText(ctx, "Photo removed", Toast.LENGTH_SHORT).show()
+                                }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.HideImage, contentDescription = null, tint = TulaMuted)
+                            Text("Remove Photo", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFEEF2F6))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                menuCustomer = null
+                                deleteConfirmCustomer = target
+                            }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, tint = TulaGaveRed)
+                        Text("Delete Customer", color = TulaGaveRed, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { menuCustomer = null }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    deleteConfirmCustomer?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteConfirmCustomer = null },
+            title = { Text("Delete ${target.name}?") },
+            text = {
+                Text("This will permanently delete this customer, all their transactions, any scheduled reminder, and their saved photo from this device.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteCustomer(target)
+                        photoVersion++
+                        deleteConfirmCustomer = null
+                        Toast.makeText(ctx, "Deleted ${target.name}", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("Delete", color = TulaGaveRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirmCustomer = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
