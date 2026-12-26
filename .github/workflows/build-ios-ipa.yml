@@ -1,0 +1,96 @@
+name: iOS Unsigned IPA Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios-ipa.yml"
+
+jobs:
+  build-ios-unsigned:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare Asset Catalog from Android PNG Logo
+        run: |
+          mkdir -p ios/HisaabKitaab/Assets.xcassets/AppIcon.appiconset
+          mkdir -p ios/HisaabKitaab/Assets.xcassets/HisaabKitaabLogo.imageset
+          cat > ios/HisaabKitaab/Assets.xcassets/Contents.json <<'JSON'
+          { "info": { "author": "xcode", "version": 1 } }
+          JSON
+          cat > ios/HisaabKitaab/Assets.xcassets/HisaabKitaabLogo.imageset/Contents.json <<'JSON'
+          {
+            "images": [{ "filename": "hisaab_kitaab_logo.png", "idiom": "universal" }],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          JSON
+          cp app/src/main/res/drawable/hisaab_kitaab_logo.png \
+             ios/HisaabKitaab/Assets.xcassets/HisaabKitaabLogo.imageset/hisaab_kitaab_logo.png
+          swift - <<'SWIFT'
+          import AppKit
+          let srcURL = URL(fileURLWithPath: "app/src/main/res/drawable/hisaab_kitaab_logo.png")
+          guard let src = NSImage(contentsOf: srcURL) else { fatalError("Cannot load logo") }
+          let size = NSSize(width: 1024, height: 1024)
+          let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+          )!
+          NSGraphicsContext.saveGraphicsState()
+          NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+          NSColor.white.setFill()
+          NSRect(origin: .zero, size: size).fill()
+          let maxSide: CGFloat = 860
+          let ratio = min(maxSide / src.size.width, maxSide / src.size.height)
+          let nw = src.size.width * ratio
+          let nh = src.size.height * ratio
+          let dst = NSRect(x: (1024 - nw) / 2, y: (1024 - nh) / 2, width: nw, height: nh)
+          src.draw(in: dst, from: .zero, operation: .sourceOver, fraction: 1.0)
+          NSGraphicsContext.restoreGraphicsState()
+          let png = rep.representation(using: .png, properties: [:])!
+          try png.write(to: URL(fileURLWithPath: "ios/HisaabKitaab/Assets.xcassets/AppIcon.appiconset/AppIcon.png"))
+          SWIFT
+          cat > ios/HisaabKitaab/Assets.xcassets/AppIcon.appiconset/Contents.json <<'JSON'
+          {
+            "images": [{ "filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" }],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          JSON
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build Unsigned Release .app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project HisaabKitaab.xcodeproj \
+            -scheme HisaabKitaab \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package Unsigned .ipa
+        run: |
+          mkdir -p ios/ipa_out/Payload
+          cp -r ios/build/Build/Products/Release-iphoneos/HisaabKitaab.app ios/ipa_out/Payload/
+          cd ios/ipa_out && zip -r ../HisaabKitaab-iOS-unsigned.ipa Payload
+          ls -lh ../HisaabKitaab-iOS-unsigned.ipa
+
+      - name: Upload Unsigned .ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hisaab-kitaab-ios-unsigned-ipa
+          path: ios/HisaabKitaab-iOS-unsigned.ipa

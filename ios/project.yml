@@ -1,0 +1,28 @@
+name: HisaabKitaab
+options:
+  bundleIdPrefix: com.hisaabkitaab
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+targets:
+  HisaabKitaab:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: HisaabKitaab
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hisaabkitaab.ledger
+        PRODUCT_NAME: HisaabKitaab
+        MARKETING_VERSION: "2.9.0"
+        CURRENT_PROJECT_VERSION: "23"
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: HisaabKitaab/Info.plist
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
