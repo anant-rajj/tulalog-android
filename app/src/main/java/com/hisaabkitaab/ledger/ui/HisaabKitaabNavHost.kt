@@ -210,6 +210,7 @@ fun HomeScreen(
                     var updateStatus by remember { mutableStateOf<AppUpdatePolicy.UpdateStatus?>(null) }
                     var downloadingUpdate by remember { mutableStateOf(false) }
                     var downloadProgress by remember { mutableIntStateOf(0) }
+                    var downloadStatusText by remember { mutableStateOf("") }
                     val notifPermLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestPermission()
                     ) { /* permission handled cleanly on Android 13+ */ }
@@ -258,7 +259,7 @@ fun HomeScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
                                         if (downloadingUpdate)
-                                            "Downloading update inside the app: $downloadProgress%"
+                                            (if (downloadStatusText.isNotBlank()) "$downloadStatusText ($downloadProgress%)" else "Downloading update: $downloadProgress%")
                                         else
                                             "You are on v${upd.currentVersion}. Tap Update Now to download and install directly inside the app — all local data stays safe."
                                     )
@@ -276,18 +277,22 @@ fun HomeScreen(
                                     onClick = {
                                         downloadingUpdate = true
                                         downloadProgress = 0
+                                        downloadStatusText = "Downloading update"
                                         scope.launch {
                                             InAppUpdater.downloadAndInstall(
                                                 context = ctx,
                                                 apkUrl = upd.downloadUrl,
                                                 versionTag = upd.latestVersion ?: "latest",
                                                 onProgress = { pct -> downloadProgress = pct },
+                                                onStatus = { st -> downloadStatusText = st },
                                                 onError = { msg ->
                                                     downloadingUpdate = false
+                                                    downloadStatusText = ""
                                                     Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                                                 }
                                             )
                                             downloadingUpdate = false
+                                            downloadStatusText = ""
                                             updateStatus = null
                                         }
                                     }
