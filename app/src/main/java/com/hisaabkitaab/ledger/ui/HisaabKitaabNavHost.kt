@@ -246,10 +246,8 @@ fun HomeScreen(
                         Image(
                             painter = painterResource(id = R.drawable.hisaab_kitaab_logo),
                             contentDescription = "Hisaab Kitaab Logo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(38.dp)
                         )
                         Column {
                             Text("Hisaab Kitaab", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
