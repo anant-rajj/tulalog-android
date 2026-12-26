@@ -73,7 +73,7 @@ object CallRecordingScanner {
 
     /**
      * Automatically finds call recordings on the phone via MediaStore (zero folder picking!).
-     * Matches filenames/titles by last 10 phone digits or customer name.
+     * Matches strictly by the customer's last 10 phone digits (never by name).
      */
     suspend fun autoScanMediaStore(
         context: Context,
@@ -90,6 +90,7 @@ object CallRecordingScanner {
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_MODIFIED,
             relCol
@@ -104,18 +105,15 @@ object CallRecordingScanner {
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                 val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val titleIdx = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
                 val durIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val modIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
                 val relIdx = cursor.getColumnIndex(relCol)
 
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameIdx) ?: continue
+                    val title = if (titleIdx >= 0) cursor.getString(titleIdx) ?: "" else ""
                     val relPath = if (relIdx >= 0) cursor.getString(relIdx) ?: "" else ""
-                    val looksLikeCall = relPath.contains("Call", ignoreCase = true) ||
-                        relPath.contains("Record", ignoreCase = true) ||
-                        name.contains("Call", ignoreCase = true)
-                    if (!looksLikeCall) continue
-
                     val id = cursor.getLong(idIdx)
                     val uri = ContentUris.withAppendedId(collection, id)
                     val uriStr = uri.toString()
@@ -123,7 +121,7 @@ object CallRecordingScanner {
 
                     val modMillis = cursor.getLong(modIdx) * 1000L
                     val (parsedCaller, parsedTimestamp) = parseSamsungMeta(name, modMillis)
-                    val customer = matchCustomer(parsedCaller, name, customers) ?: continue
+                    val customer = matchCustomer(parsedCaller, "$name $title $relPath", customers) ?: continue
                     val durSec = (cursor.getLong(durIdx) / 1000L).coerceAtLeast(0L)
 
                     matched.add(
@@ -157,22 +155,16 @@ object CallRecordingScanner {
 
     private fun matchCustomer(
         parsedCaller: String,
-        fullFileName: String,
+        searchableText: String,
         customers: List<CustomerEntity>
     ): CustomerEntity? {
         val digitsInCaller = parsedCaller.filter { it.isDigit() }
-        val digitsInFile = fullFileName.filter { it.isDigit() }
+        val digitsInText = searchableText.filter { it.isDigit() }
 
-        // 1. Prefer exact last-10-digit phone match
-        for (c in customers) {
-            val c10 = c.phone.filter { it.isDigit() }.takeLast(10)
-            if (c10.length == 10 && (digitsInCaller.contains(c10) || digitsInFile.contains(c10))) {
-                return c
-            }
-        }
-        // 2. Fall back to case-insensitive name match
+        // Strict phone-number-only match using the last 10 digits (ignores name completely).
         return customers.firstOrNull { c ->
-            c.name.isNotBlank() && parsedCaller.contains(c.name, ignoreCase = true)
+            val c10 = c.phone.filter { it.isDigit() }.takeLast(10)
+            c10.length == 10 && (digitsInCaller.contains(c10) || digitsInText.contains(c10))
         }
     }
 
