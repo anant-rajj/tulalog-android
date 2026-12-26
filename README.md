@@ -1,7 +1,7 @@
 # Hisaab Kitaab
 
 <p align="center">
-  <img src="docs/assets/hisaab-kitaab-logo.jpg" alt="Hisaab Kitaab Logo" width="128" />
+  <img src="docs/assets/hisaab-kitaab-logo.png" alt="Hisaab Kitaab Logo" width="128" />
 </p>
 
 Offline-first, zero-server Android customer ledger app built with **Kotlin + Jetpack Compose + Room SQLite**.
